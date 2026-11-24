@@ -13,7 +13,7 @@ Principle: if a feature is sometimes useful and sometimes dangerous, and a bette
 - Block-less `if`/`for`/`while` → always braces.
 - `++` / `--` → `+= 1` / `-= 1`.
 - Bitwise operators outside true bit work.
-- Function statements → function expressions.
+- Named functions → `function` declarations. Arrow functions only for callbacks (array methods, inline handlers, promise callbacks); flag `const foo = () => {}` that isn't one.
 - Typed wrappers (`new Boolean`/`Number`/`String`/`Object`/`Array`) → literals.
 - `new` on custom constructors, `class`, `this`, `prototype` mutation → factory functions + closures.
 - `void`.
