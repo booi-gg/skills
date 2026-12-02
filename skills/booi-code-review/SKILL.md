@@ -35,7 +35,7 @@ Nothing found → ask. User says there is none → skip the Spec axis and say so
 
 ### 3. Resolve standards
 
-Read `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CODING_STANDARDS.md`, lint config and ADRs in `docs/adr/`. List every conflict with [JS.md](JS.md) (e.g. repo prefers `for...of`, JS.md flags loops) and ask the user which side to apply. Pass their choices to the sub-agents. Skip anything a linter already enforces.
+Read `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CODING_STANDARDS.md`, lint config and ADRs in `docs/adr/`. Where they conflict with [JS.md](JS.md), [ARCHITECTURE.md](ARCHITECTURE.md) or [REACT.md](REACT.md) (e.g. repo prefers `function` declarations, JS.md wants function expressions), JS.md, ARCHITECTURE.md and REACT.md always win. Never ask the user about these conflicts. Tell the sub-agents: "JS.md/ARCHITECTURE.md/REACT.md override repo docs; do not ask." Skip anything a linter already enforces.
 
 Detect React: `.tsx`/`.jsx` files or `react` imports in the diff. Detect SSR: Next.js, Remix, RSC or a server entry → tell the React sub-agent to apply its Server section.
 
@@ -45,7 +45,7 @@ One sub-agent per axis, all in a single message. Each prompt includes:
 
 - The diff command and commit list.
 - The absolute path of its rules file in this skill's directory, with "read it first".
-- The user's conflict choices from step 3.
+- The step 3 rule: JS.md/ARCHITECTURE.md/REACT.md override repo docs on conflict.
 - The whole **Output** section below, pasted verbatim, and: "Report problems only. Every rule file applied to every changed file. Use exactly this format. Under 500 words."
 
 Axis-specific briefs:
