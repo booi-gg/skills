@@ -1,5 +1,5 @@
 ---
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Blog Guide
@@ -43,7 +43,7 @@ Record the decision in this file when it is made, and replace this section with 
 ## Invariants
 
 - **Static only.** The blog has no bindings, no secrets, and never calls `apps/api`. If a post needs live data, that part belongs in `apps/main`.
-- **It imports nothing from `apps/main`.** It may use `packages/ui`, `packages/icons`, and design tokens if the chosen tool can consume them; otherwise it keeps its own styles. Nothing imports from the blog.
+- **It imports nothing from `apps/main`.** It may use `packages/ds`, `packages/icons`, and design tokens if the chosen tool can consume them; otherwise it keeps its own styles. Nothing imports from the blog.
 - **`apps/main` links to it by URL**, never by route. The blog is not in the TanStack route tree and never appears in `routeTree.gen.ts`.
 
 ## Host

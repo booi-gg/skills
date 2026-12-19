@@ -1,13 +1,13 @@
 ---
 name: saas-setup
-description: Full-stack SaaS setup with TanStack Start, Hono, Better Auth, Drizzle and Vite+, deployed on Cloudflare Workers. Use when scaffolding a project or changing its repo layout, Workers split, routes, hosts, marketing pages, feature modules, auth, database, payments and subscriptions, email, analytics, design system, icons, lint config, blog, product copy or context docs (`context/*.context.md`).
+description: Full-stack SaaS setup with TanStack Start, Hono, Better Auth, Drizzle and Vite+, deployed on Cloudflare Workers. Use when scaffolding a project or changing its repo layout, Workers split, routes, hosts, marketing pages, feature modules, auth, database, payments and subscriptions, email, analytics, design system (boards, colour tokens, shared UI), icons, lint config, blog, product copy or context docs (`context/*.context.md`).
 metadata:
-  version: 4.0.0
+  version: 5.0.0
 ---
 
 # Project setup
 
-A monorepo for a SaaS that sells software (subscriptions and one-time purchases) to its own users, with two Cloudflare Workers: `apps/main` (TanStack Start, web app only) and `apps/api` (Hono: every API call, auth, all bindings and secrets). Shared code lives in `packages/`. The guides for copy, modules, functions, pages, design system, icons, lint, payments, email, analytics and context docs apply on any host.
+A monorepo for a SaaS that sells software (subscriptions and one-time purchases) to its own users, with two Cloudflare Workers: `apps/main` (TanStack Start, web app only) and `apps/api` (Hono: every API call, auth, all bindings and secrets). Shared code lives in `packages/`. The guides for copy, modules, functions, pages, design, design system, icons, lint, payments, email, analytics and context docs apply on any host.
 
 ## Steps
 
@@ -19,7 +19,7 @@ A monorepo for a SaaS that sells software (subscriptions and one-time purchases)
 
 | Task | Read |
 | --- | --- |
-| Start a project, or choose a library | `guide-stacks.md`, `guide-structure.txt`, `guide-split-workers.md`, `guide-lint.md` |
+| Start a project, or choose a library | `guide-stacks.md`, `guide-structure.txt`, `guide-split-workers.md`, `guide-lint.md`; then `guide-design.md` before the first product screen |
 | Move files, add a package or app | `guide-structure.txt` |
 | Web and api Worker boundary, CORS, deploy, local dev | `guide-split-workers.md` |
 | Hono routes, middleware, logging, queues, crons | `guide-backend.md`, `guide-functions.md` |
@@ -35,7 +35,8 @@ A monorepo for a SaaS that sells software (subscriptions and one-time purchases)
 | Sending email, adding a sender | `guide-mail.md` |
 | Product analytics, error tracking, client logs, adding an event, changing vendor | `guide-analytics.md`, `guide-lint.md` |
 | Host routing: apex and `admin.{ROOT_DOMAIN}`, prerendering, go-live domains | `guide-route.md`, `guide-split-workers.md` |
-| Shared UI package | `guide-ds.md` |
+| Starting the look of an app: Claude Design boards, `PRODUCT.md`, `DESIGN.md`, rebrand, new theme | `guide-design.md`, `guide-ds.md` |
+| `packages/ds`: a colour token, a shared component, Storybook, shadcn | `guide-ds.md` |
 | Icons: adding a library icon, drawing a custom one, changing icon library | `guide-icons.md`, `guide-lint.md` |
 | Lint, format, workspace tasks | `guide-lint.md` |
 | Blog | `guide-blog.md` |
@@ -46,6 +47,7 @@ A monorepo for a SaaS that sells software (subscriptions and one-time purchases)
 - `apps/main` calls `apps/api` over HTTP and holds no database access, bindings or secrets. `packages/db` is imported only by `apps/api`.
 - Route files stay thin, and generated route IDs survive deliberate file moves. `routeTree.gen.ts` is generated output.
 - Each package owns its env: an untracked `.env` (or `apps/api/.dev.vars` for Worker secrets) beside the code that reads it, with names and safe placeholders in the matching `.env.example`.
+- Every colour token lives in `packages/ds/src/styles/colors.css`. Apps and components use its role classes.
 - Folders and workspace packages exist when they hold real code with a current consumer.
 - No host under the root domain renders user-supplied HTML, scripts, embeds or CSS, because the session cookie reaches every subdomain.
 

@@ -1,12 +1,12 @@
 ---
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Icons package
 
 Every icon the apps render comes from one workspace package, `packages/icons` (`@pkg/icons`). It re-exports the icons in use from [Phosphor](https://phosphoricons.com) (`@phosphor-icons/react`), one module per icon, and holds any custom icons. Read this before adding an icon, drawing a custom one or changing the icon library.
 
-**The rule:** apps and packages import icons only from `@pkg/icons`, never from the library. A lint rule enforces it. The one exception is vendored shadcn output (see [packages/ui](#packagesui-and-shadcn)).
+**The rule:** apps and packages import icons only from `@pkg/icons`, never from the library. A lint rule enforces it. The one exception is vendored shadcn output (see [packages/ds](#packagesds-and-shadcn)).
 
 ## The shape
 
@@ -18,8 +18,8 @@ Every icon the apps render comes from one workspace package, `packages/icons` (`
 | Import path | per-icon subpath (`@phosphor-icons/react/House`), never the root barrel |
 | Names | the `*Icon` names (`HouseIcon`); the bare names are deprecated |
 | Custom icons | one file each in `src/icons/`, built on Phosphor's `IconBase` |
-| React | peer and dev dependency, as in `packages/ui` |
-| Consumers | `apps/main`, `packages/ui` (hand-written components), `apps/blog` if its tool can use React |
+| React | peer and dev dependency, as in `packages/ds` |
+| Consumers | `apps/main`, `packages/ds` (hand-written components), `apps/blog` if its tool can use React |
 
 ## Files
 
@@ -209,11 +209,11 @@ const PLATFORM_ICONS: Record<Platform, Icon> = { x: XLogoIcon, /* … */ };
 
 Icons render on the server. The default (non-SSR) Phosphor build works in SSR because it reads `IconContext` only for defaults; do not switch to the `ssr` entry.
 
-## `packages/ui` and shadcn
+## `packages/ds` and shadcn
 
-shadcn writes components that import `lucide-react` directly (`iconLibrary: "lucide"` in `components.json`, see [`guide-ds.md`](./guide-ds.md)). That output lives in `packages/ui/src/shadcn/`, is vendored, and is excluded from lint, so its Lucide imports stay as the CLI wrote them. Rewriting them would be undone by the next `shadcn add`.
+shadcn writes components that import `lucide-react` directly (`iconLibrary: "lucide"` in `components.json`, see [`guide-ds.md`](./guide-ds.md)). That output lives in `packages/ds/src/shadcn/`, is vendored, and is excluded from lint, so its Lucide imports stay as the CLI wrote them. Rewriting them would be undone by the next `shadcn add`.
 
-Everything else in `packages/ui` (hand-written components, stories) imports from `@pkg/icons` like the apps, and `packages/ui` lists `@pkg/icons` as a dependency once it has one such import. Lucide never appears outside `packages/ui/src/shadcn/`.
+Everything else in `packages/ds` (hand-written components, stories) imports from `@pkg/icons` like the apps, and `packages/ds` lists `@pkg/icons` as a dependency once it has one such import. Lucide never appears outside `packages/ds/src/shadcn/`.
 
 ## Changing the icon library
 
@@ -234,14 +234,14 @@ Because nothing outside `packages/icons` names the library, a swap is contained 
 - [ ] Each custom icon is one file in `src/icons/`, built on `IconBase` from `@phosphor-icons/react/lib`, on the 256 grid, with no hard-coded colours, typed as `Icon`.
 - [ ] Every consumer lists `"@pkg/icons": "workspace:*"`.
 - [ ] The `no-restricted-imports` pattern bans `@phosphor-icons/*` in every package but `packages/icons`, and `oxc/no-barrel-file` is off for `packages/icons/src/index.ts`.
-- [ ] Lucide appears only in `packages/ui/src/shadcn/`.
+- [ ] Lucide appears only in `packages/ds/src/shadcn/`.
 - [ ] Icons beside text are `aria-hidden`; icon-only controls carry an accessible name.
 
 ## Why it's built this way
 
 | Decision | Why |
 | --- | --- |
-| A package, not a folder in `apps/main` | `packages/ui` and the blog need the same icons; a package is the only place both can import from. |
+| A package, not a folder in `apps/main` | `packages/ds` and the blog need the same icons; a package is the only place both can import from. |
 | Re-export, not wrap | Phosphor's components already take the props we need. A wrapper would be a pass-through to maintain. |
 | Only icons in use | `index.ts` doubles as the inventory: one file shows every icon the product draws, so a designer can review the set and a duplicate is easy to spot. |
 | Per-icon subpaths | The dev server loads one module per icon instead of the whole library, and the import says exactly which drawing ships. |

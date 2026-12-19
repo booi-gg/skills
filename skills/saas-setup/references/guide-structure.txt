@@ -1,5 +1,5 @@
 ---
-version: 1.1.0
+version: 2.0.0
 ---
 
 <repo-root>/
@@ -60,8 +60,7 @@ version: 1.1.0
 │   │   │   │   └── utils.ts
 │   │   │   │
 │   │   │   ├── styles/
-│   │   │   │   ├── globals.css
-│   │   │   │   └── tokens.css
+│   │   │   │   └── globals.css      # Imports Tailwind, then @pkg/ds/ds.css; no colours here
 │   │   │   │
 │   │   │   ├── types/
 │   │   │   ├── env.ts               # CLIENT_* only (CLIENT_MAIN_URL, CLIENT_API_URL)
@@ -115,8 +114,14 @@ version: 1.1.0
 │   ├── shared/                       # Zod schemas, shared types, constants
 │   │   └── src/
 │   │
-│   ├── ui/                           # shadcn components — app-independent primitives
-│   │   └── src/
+│   ├── ds/                           # Design system: tokens + shared components (guide-ds.md)
+│   │   ├── src/
+│   │   │   ├── components/
+│   │   │   └── styles/
+│   │   │       ├── ds.css           # What apps import
+│   │   │       ├── colors.css       # Every colour token, and the only place for one
+│   │   │       └── theme.css        # Fonts, type, radius, spacing, shadow
+│   │   └── stories/
 │   │
 │   ├── icons/                        # Every icon the apps use (guide-icons.md)
 │   │   └── src/
@@ -132,6 +137,8 @@ version: 1.1.0
 ├── .nvmrc                           # pinned Node major
 ├── AGENTS.md                        # agent working rules
 ├── CLAUDE.md                        # same rules for Claude Code
+├── PRODUCT.md                       # users, jobs, constraints (guide-design.md)
+├── DESIGN.md                        # the look, written from packages/ds (guide-design.md)
 ├── vite.config.ts                   # vp lint + fmt config (Ultracite presets)
 ├── package.json
 └── pnpm-workspace.yaml
@@ -152,12 +159,12 @@ via Better Auth crossSubDomainCookies.
 
 Dependency direction
 
-  apps/main  → packages/shared, packages/ui, packages/icons
+  apps/main  → packages/shared, packages/ds, packages/icons
               apps/api (import type only — AppType for hc)
   apps/api  → packages/db, packages/shared
-  packages/ui    → packages/icons
+  packages/ds    → packages/icons
   packages/db    → packages/shared (optional, for enums/types)
-  apps/blog → packages/ui, packages/icons (optional, if its tool can use them)
+  apps/blog → packages/ds, packages/icons (optional, if its tool can use them)
   packages/shared → nothing in the workspace
 
 Nothing imports from an app except apps/main's type-only import of AppType.
@@ -191,12 +198,13 @@ Structure rules
    types. Add a subdirectory only when it contains real code.
 4. pages/ holds public marketing pages: public, copy from JSON, same HTML for
    every visitor. Marketing code never goes in features/. A page's UI and icons
-   come only from its own folder or packages/ui; it may import a feature hook
+   come only from its own folder or packages/ds; it may import a feature hook
    for an interactive island, and never imports another page. See
    setups/guide-pages.md. The blog is not a page: it is a separate static app
    (apps/blog), see setups/guide-blog.md.
 5. components/ contains application UI shared across features and pages.
-   Reusable primitives independent of the app belong in packages/ui.
+   Reusable primitives independent of the app belong in packages/ds, and so does
+   every colour token (packages/ds/src/styles/colors.css).
 6. lib/ contains cross-feature framework and infrastructure modules.
 7. apps/main has no server code that touches data. A server function in web may
    only call the api (forwarding the cookie), never a binding or the database.

@@ -1,5 +1,5 @@
 ---
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Google Identity Services Guide
@@ -53,7 +53,7 @@ auth-view ── window.location.assign(callbackURL)
 | --- | --- | --- |
 | Who opens the popup | our code | Google's script |
 | Our route in the flow | `/admin/auth/popup` | none |
-| Button | ours (`@pkg/ui` `Button`) | Google's, in an iframe: theme, size, text, shape and width only |
+| Button | ours (`@pkg/ds` `Button`) | Google's, in an iframe: theme, size, text, shape and width only |
 | Third-party script on the auth page | none | `accounts.google.com/gsi/client` |
 | Always shows the account chooser | yes (`prompt: "select_account"`) | no: the personalised button ("Continue as …") signs in with that account; others are behind its dropdown |
 | One Tap card | not possible | same plugin |

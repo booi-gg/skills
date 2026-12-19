@@ -14,6 +14,18 @@ Semver, per file:
 
 Bump `SKILL.md`'s major whenever any guide's major moves, or when a guide is added or removed. Every change adds an entry here under a new skill version, naming each file and its new version.
 
+## 5.0.0 (2026-12-19)
+
+Design gets its own guide, and every colour token moves into one file in `packages/ds`. Major because a guide was added and colour names changed.
+
+**Migrating:** a project on the old three-file theme keeps working. To move, merge the colours of `tokens.css`, `semantic.css` and `theme.css` into `colors.css`, put the other values in `theme.css`, then rename the roles (`text-text-1` → `text-fg`, `text-text-2` → `text-muted`, `border-edge-2` → `border-line`, `bg-accent-1` → `bg-accent`; `surface-1` was the page ground and is now `canvas`, so cards move from `surface-2` to `surface-1`). Replace `border-xs` / `border-sm` with Tailwind's `border` / `border-2`.
+
+- **`guide-design.md` 1.0.0.** New. `PRODUCT.md` with Impeccable, picking a direction, the four Claude Design boards (Foundations, Components, Spec, Logo) and what each must hold, computed contrast, user approval, the handoff to code, `DESIGN.md`, changing the design later, checklist.
+- **`guide-ds.md` 2.0.0.** One `colors.css` (raw values → roles → Tailwind names) replaces `tokens.css` and `semantic.css`; `theme.css` holds the rest. Roles have names instead of numbers, the same on the board, in CSS and in the class. New: the role table, the size and colour name clash, teaching `cn` custom names, the shadcn name map and its run-once rule, generated files in `src/shadcn/`. Fixed: paths that pointed at `src/ds.css`, and examples that used unregistered colours. The package is `@pkg/ds`.
+- **`guide-structure.txt` 2.0.0.** `packages/ui` is now `packages/ds`, with its styles shown; no `tokens.css` in the app; `PRODUCT.md` and `DESIGN.md` at the root.
+- **`SKILL.md` 5.0.0.** Design task row, the colour token invariant, the design step when starting a project.
+- **`guide-blog.md` 1.1.1, `guide-copy.md` 1.0.2, `guide-gis.md` 1.0.2, `guide-icons.md` 1.0.1, `guide-lint.md` 1.2.1, `guide-module.md` 1.0.2, `guide-pages.md` 1.2.1.** `packages/ui` is now `packages/ds`.
+
 ## 4.0.0 (2026-12-19)
 
 Context docs get their own guide. Major because a guide was added; no existing rule forces a migration.

@@ -1,5 +1,5 @@
 ---
-version: 1.2.0
+version: 1.2.1
 ---
 
 # Vite+: lint, format, tasks, and the editor
@@ -50,7 +50,7 @@ Do not run `vp lint --fix` (or `vp check --fix`) repo-wide. Some of Ultracite's 
 ## `vite.config.ts`
 
 - **Presets** — the three Ultracite oxlint presets are merged (plugins unioned, rules spread, overrides concatenated). `fmt` is `ultracite/oxfmt` as-is: 2 spaces, double quotes, semicolons, ES5 trailing commas, 80 cols, sorted imports and Tailwind classes.
-- **Ignores** — Ultracite's shared list plus `routeTree.gen.ts` and `packages/ui/src/shadcn/**` (vendored shadcn output).
+- **Ignores** — Ultracite's shared list plus `routeTree.gen.ts` and `packages/ds/src/shadcn/**` (vendored shadcn output).
 - **Repo style deltas (off)** — `func-style`, `react/function-component-definition` (we use `function` declarations), `import/consistent-type-specifier-style` (inline `type` specifiers), `prefer-named-capture-group`, `unicorn/switch-case-braces`.
 - **Backlog (warn)** — rules Oxlint enforces that Biome did not. They warn so `vp check` passes. Fix the warnings for a rule, then delete it from the list.
 - **Overrides** — inline JSX handlers allowed in `apps/main` (React Compiler); `no-await-in-loop` off in `apps/api`; `oxc/no-barrel-file` off for the intentional UI, icons and feature indexes.

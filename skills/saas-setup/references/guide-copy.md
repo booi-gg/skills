@@ -1,5 +1,5 @@
 ---
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Content and Copy Guide
@@ -100,7 +100,7 @@ Components fill runtime values at render:
 <RichText text={fill(copy.joined, { email })} />
 ```
 
-`RichText` renders `**bold**` runs. Put it in `packages/ui` so every page can share it:
+`RichText` renders `**bold**` runs. Put it in `packages/ds` so every page can share it:
 
 ```tsx
 const BOLD = /\*\*(.+?)\*\*/u;

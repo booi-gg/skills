@@ -1,5 +1,5 @@
 ---
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Module Guide
@@ -30,7 +30,7 @@ They live in `src/features/`. One folder per module, no nesting.
 | --- | --- |
 | App chrome used by every screen — navbar, tabs, layout | `src/components/layout/` |
 | UI shared across modules with no domain knowledge | `src/components/shared/` |
-| Reusable primitive independent of this app | `packages/ui/` |
+| Reusable primitive independent of this app | `packages/ds/` |
 | Framework or infrastructure — query client, api fetch, auth client, upload | `src/lib/` |
 | Server implementation | `apps/api` |
 | One-off page with no data of its own | a route file |
@@ -133,7 +133,7 @@ The current graph has real cycles — see _Known drift_ — so this is a rule to
 - [ ] Network calls in `handlers/`, cache in `hooks/`, per [`guide-functions.md`](./guide-functions.md)
 - [ ] Query keys in this module's `hooks/keys.ts`
 - [ ] Visible text in `content/en/*.json`, loaded through `data/copy.ts`
-- [ ] A dashboard view's `<main>` and its loading skeleton use `cn(pageWidth, …)` from `@pkg/ui`, so content lines up with the nav
+- [ ] A dashboard view's `<main>` and its loading skeleton use `cn(pageWidth, …)` from `@pkg/ds`, so content lines up with the nav
 - [ ] Every cross-module import goes through the other module's `index.ts`
 - [ ] No import from `lib/` or `components/` back into a feature
 - [ ] Added to the tree in `guide-structure.txt`
