@@ -1,20 +1,21 @@
 ---
 name: saas-setup
-description: Full-stack SaaS setup with TanStack Start, Hono, Better Auth, Drizzle and Vite+, deployed on Cloudflare Workers. Use when scaffolding a project or changing its repo layout, Workers split, routes, hosts, marketing pages, feature modules, auth, database, payments and subscriptions, email, analytics, design system, icons, lint config, blog or product copy.
+description: Full-stack SaaS setup with TanStack Start, Hono, Better Auth, Drizzle and Vite+, deployed on Cloudflare Workers. Use when scaffolding a project or changing its repo layout, Workers split, routes, hosts, marketing pages, feature modules, auth, database, payments and subscriptions, email, analytics, design system, icons, lint config, blog, product copy or context docs (`context/*.context.md`).
 metadata:
-  version: 3.0.0
+  version: 4.0.0
 ---
 
 # Project setup
 
-A monorepo for a SaaS that sells software (subscriptions and one-time purchases) to its own users, with two Cloudflare Workers: `apps/main` (TanStack Start, web app only) and `apps/api` (Hono: every API call, auth, all bindings and secrets). Shared code lives in `packages/`. The guides for copy, modules, functions, pages, design system, icons, lint, payments, email and analytics apply on any host.
+A monorepo for a SaaS that sells software (subscriptions and one-time purchases) to its own users, with two Cloudflare Workers: `apps/main` (TanStack Start, web app only) and `apps/api` (Hono: every API call, auth, all bindings and secrets). Shared code lives in `packages/`. The guides for copy, modules, functions, pages, design system, icons, lint, payments, email, analytics and context docs apply on any host.
 
 ## Steps
 
 1. **Pick the guides.** Find the task in the table below and read every guide its row names, from `references/`. Done when you have read each one, and `guide-structure.txt` too if files move or a package is added.
 2. **Map the names.** Guides use neutral examples, listed under [Names](#names). Done when each example has its counterpart in the target project, or the project has no such concept and you have skipped that part.
 3. **Build to the guide's rules and checklist.** Done when every item of the guide's checklist holds, and every [invariant](#invariants) still holds.
-4. **Verify.** Run the project's check script, then its build if runtime code changed. Done when both pass.
+4. **Update the context docs.** If the project keeps `context/` folders, follow `guide-context.md` for each topic you changed. Done when no context doc describes the old behaviour.
+5. **Verify.** Run the project's check script, then its build if runtime code changed. Done when both pass.
 
 | Task | Read |
 | --- | --- |
@@ -38,6 +39,7 @@ A monorepo for a SaaS that sells software (subscriptions and one-time purchases)
 | Icons: adding a library icon, drawing a custom one, changing icon library | `guide-icons.md`, `guide-lint.md` |
 | Lint, format, workspace tasks | `guide-lint.md` |
 | Blog | `guide-blog.md` |
+| Writing or updating a context doc, pointing `AGENTS.md` at them | `guide-context.md` |
 
 ## Invariants
 

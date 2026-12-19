@@ -1,10 +1,11 @@
 ---
-version: 1.0.2
+version: 1.1.0
 ---
 
 <repo-root>/
 ├── apps/
 │   ├── web/                          # TanStack Start — web app only, no data access
+│   │   ├── context/                 # <topic>.context.md: how this app works (guide-context.md)
 │   │   ├── public/
 │   │   │
 │   │   ├── src/
@@ -72,6 +73,7 @@ version: 1.0.2
 │   │   └── tsconfig.json
 │   │
 │   ├── api/                          # Hono Worker — every API call, auth, all bindings
+│   │   ├── context/                 # <topic>.context.md
 │   │   ├── src/
 │   │   │   ├── index.ts             # Worker handlers: fetch, queue dispatch, cron dispatch
 │   │   │   ├── app.ts               # Hono app: CORS, auth mount, routers, AppType
@@ -206,6 +208,8 @@ Structure rules
     directly, so the set stays in one place. See guide-icons.md.
 11. Extract a new package only when it has a clear boundary (runtime split, or a
     second consumer). Do not create pass-through packages for symmetry.
+12. Notes on how an app or package works live in its own context/ folder, one
+    topic per file, created with the first doc. See guide-context.md.
 
 Backend structure rules (apps/api)
 

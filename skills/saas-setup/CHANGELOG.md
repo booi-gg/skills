@@ -14,6 +14,14 @@ Semver, per file:
 
 Bump `SKILL.md`'s major whenever any guide's major moves, or when a guide is added or removed. Every change adds an entry here under a new skill version, naming each file and its new version.
 
+## 4.0.0 (2026-12-19)
+
+Context docs get their own guide. Major because a guide was added; no existing rule forces a migration.
+
+- **`guide-context.md` 1.0.0.** New. `context/<topic>.context.md` beside the code: when a topic earns one, anatomy and template, what to write and leave out, length, versioning, the `AGENTS.md` pointer, steps and checklist.
+- **`SKILL.md` 4.0.0.** Context docs task row; a step to update context docs before verifying; "context docs" in the description and the any-host line.
+- **`guide-structure.txt` 1.1.0.** `context/` in the app trees; structure rule 12.
+
 ## 3.0.0 (2026-11-20)
 
 Icons get their own guide. Major because a guide was added; no existing rule forces a migration.
