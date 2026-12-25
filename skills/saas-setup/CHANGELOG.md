@@ -14,6 +14,19 @@ Semver, per file:
 
 Bump `SKILL.md`'s major whenever any guide's major moves, or when a guide is added or removed. Every change adds an entry here under a new skill version, naming each file and its new version.
 
+## 6.0.0 (2026-12-25)
+
+The database is Cloudflare D1. Neon, Hyperdrive and `pg` are gone. Major because the provider, the schema dialect and the way to write atomically all changed.
+
+**Migrating:** a project on Neon and Hyperdrive can stay there with `guide-db.md` 1.0.0. To move, redefine the tables with `drizzle-orm/sqlite-core`, start a new migration history, replace every `db.transaction()` and `.for("update")` with a conditional update, a constraint or `db.batch()`, copy the data across (dates become UTC milliseconds), set the Better Auth adapter to `provider: "sqlite"`, then swap the `hyperdrive` binding for `d1_databases`.
+
+- **`guide-db.md` 2.0.0.** D1 through `drizzle-orm/d1`. `drizzle-kit` generates migrations and `wrangler` applies them. New: D1 limits, SQLite column types, atomic writes without transactions, table rebuilds that delete child rows, a local database for `pnpm dev`, what Drizzle v1 changes. Removed: the per-invocation connection rule, `DATABASE_URL`, `db:studio`.
+- **`guide-auth.md` 2.0.0.** SQLite adapter with transactions off, integer dates.
+- **`guide-split-workers.md` 2.0.0.** `d1_databases` replaces `hyperdrive`; local and go-live migration steps.
+- **`guide-structure.txt` 3.0.0, `guide-stacks.md` 2.0.0.** D1 replaces Hyperdrive and Postgres.
+- **`guide-payments.md` 2.1.0.** Billing tests run against a local D1 database.
+- **`SKILL.md` 6.0.0.** D1 in the description.
+
 ## 5.0.0 (2026-12-19)
 
 Design gets its own guide, and every colour token moves into one file in `packages/ds`. Major because a guide was added and colour names changed.

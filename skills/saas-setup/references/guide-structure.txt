@@ -1,5 +1,5 @@
 ---
-version: 2.0.0
+version: 3.0.0
 ---
 
 <repo-root>/
@@ -95,7 +95,7 @@ version: 2.0.0
 │   │   │       ├── auth.ts          # Better Auth config
 │   │   │       └── validation.ts
 │   │   │
-│   │   ├── wrangler.jsonc           # Hyperdrive, R2, queues, crons, rate limits, secrets
+│   │   ├── wrangler.jsonc           # D1, R2, queues, crons, rate limits, secrets
 │   │   ├── package.json
 │   │   └── tsconfig.json
 │   │
@@ -105,7 +105,7 @@ version: 2.0.0
 ├── packages/
 │   ├── db/                           # Drizzle schema, migrations, createDb — api only
 │   │   ├── src/
-│   │   │   ├── index.ts             # createDb (Hyperdrive, one client per invocation)
+│   │   │   ├── index.ts             # createDb (Drizzle on the D1 binding)
 │   │   │   └── schema/              # app tables + Better Auth tables
 │   │   ├── migrations/
 │   │   ├── drizzle.config.ts
@@ -228,7 +228,7 @@ Backend structure rules (apps/api)
    path — no controllers, so Hono infers the types that hc<AppType> relies on.
    Validate with zValidator; auth with middleware/auth.ts.
 3. A service holds the DB and business operations that more than one caller
-   needs, or that must be atomic (conditional UPDATEs, locking transactions).
+   needs, or that must be atomic (conditional UPDATEs, db.batch).
    It takes `db` / `env` as arguments and never touches the Hono context.
    Handler-local helpers stay in the route file.
 4. A feature may import another feature's service. Keep that graph one-way; a

@@ -1,10 +1,10 @@
 ---
-version: 1.0.0
+version: 2.0.0
 ---
 
-# Database: Drizzle through Hyperdrive to Neon
+# Database: Drizzle on Cloudflare D1
 
-How the schema is defined, how migrations are applied, how race-sensitive writes stay atomic, and the one rule about the connection that will hang the Worker if you break it.
+How the schema is defined, how migrations are applied, how race-sensitive writes stay atomic without locking transactions, and the D1 limits that shape the code.
 
 Auth's tables and adapter are in [`guide-auth.md`](./guide-auth.md).
 
@@ -12,97 +12,180 @@ Auth's tables and adapter are in [`guide-auth.md`](./guide-auth.md).
 
 | Piece | Choice |
 | --- | --- |
-| Database | Neon Postgres |
-| Worker database access | Cloudflare Hyperdrive, with query caching disabled |
-| Query builder | `drizzle-orm` |
-| Driver | `drizzle-orm/node-postgres`: `pg` over TCP |
-| Migrations | `drizzle-kit`, checked into `packages/db/migrations/` |
-| Race-sensitive writes | Conditional updates and locking transactions |
+| Database | Cloudflare D1 (SQLite) |
+| Worker database access | the `DB` binding on `apps/api`; no connection string, no pool |
+| Query builder | `drizzle-orm`, through `drizzle-orm/d1` |
+| Migrations | `drizzle-kit` generates them into `packages/db/migrations/`; `wrangler` applies them |
+| Race-sensitive writes | Conditional updates, constraints and `db.batch()` |
 
 ```text
 packages/db/
   drizzle.config.ts
   migrations/
   src/
-    index.ts        createDb(connectionString): the only way to get a client
+    index.ts        createDb(d1): the only way to get a client
     schema/
       index.ts      drizzle-kit's single entry
       app.ts        product tables
       auth.ts       Better Auth tables, hand-reviewed
-apps/api/src/lib/db.ts   getDb(env): createDb with the Hyperdrive connection string
+apps/api/src/lib/db.ts   getDb(env): createDb(env.DB)
 ```
 
 `packages/db` is imported only by `apps/api`. A `no-restricted-imports` rule in the root `vite.config.ts` makes a stray import a lint failure.
 
-## The connection rule
+**Choose Postgres instead** when the product needs more than 10 GB in one database, many concurrent writers, or heavy analytics queries. Decide before launch, because moving later means rewriting the schema and migrating the data.
 
-**Build a fresh client on every call and keep it inside the invocation.** This is the most important line in this document.
+## The client
 
 ```ts
-export const createDb = (connectionString: string) =>
-  drizzle({
-    casing: "snake_case",
-    connection: { connectionString, max: 1 },
-    schema,
-  });
+import { drizzle, type AnyD1Database } from "drizzle-orm/d1";
+
+export const createDb = (d1: AnyD1Database) =>
+  drizzle(d1, { casing: "snake_case", schema });
+
+export type Db = ReturnType<typeof createDb>;
 ```
 
-In workerd a socket belongs to the invocation that opened it, and the runtime closes it when that invocation ends. A module-scope pool keeps handing the dead client to the next request. The query promise never settles and there is no error to catch. You get the runtime's deadlock detector instead:
+`AnyD1Database` keeps Workers types out of `packages/db`. Services take `db: Db` as an argument.
 
-```text
-Error: The Workers runtime canceled this request because it detected that your
-Worker's code had hung and would never generate a response.
-```
+Call `getDb(c.env)` inside the handler. Building a client opens no connection, so it costs almost nothing, and bindings belong to the invocation that received them.
 
-### How it presents
+Leave D1 read replication off. Auth and billing read immediately after they write, and a replica can serve stale authorization or product state.
 
-The symptom points nowhere near the cause:
+## Limits
 
-- The **first** `/auth/*` request after an isolate starts succeeds. Every one after it hangs.
-- Routes that never touch the database stay green, so the database looks fine.
-- A route that short-circuits before its first query looks fine too.
-- `/auth/*` is the loudest surface, because database-backed rate limiting queries before every handler.
+| Limit | Value | What to do |
+| --- | --- | --- |
+| Database size | 10 GB on Workers Paid, can't be raised | Keep files and large blobs in R2; delete expired rows from a cron |
+| Concurrency | one query at a time per database | Index every column used in a `WHERE`, join or sort; keep queries short |
+| Bound parameters | 100 per query | Join or use a subquery instead of loading ids and passing them to `inArray`. Chunk what's left: `inArray` lists, and bulk inserts, where rows × columns must stay within 100 |
+| Row, string or blob | 2 MB | Store the content in R2 and its key in the row |
 
-The cheap confirmation is the `rate_limit` table: if eight requests leave `count = 1`, seven hung before reaching Postgres. This is a workerd rule, so cached-pool code fails the same way in production.
-
-### The cost
-
-A request that gets a client twice opens two short-lived edge connections. That is acceptable, because Hyperdrive removes the expensive origin handshake and reuses its Neon connections. Watch Hyperdrive's waiting-client and origin-pool metrics before raising the origin limit.
-
-Keep Hyperdrive query caching disabled. An app with auth, billing, queues and immediate reads after writes would otherwise serve stale authorization and product state.
+Local dev may not reproduce production's concurrency or size limits. Current values: <https://developers.cloudflare.com/d1/platform/limits/>.
 
 ## Schema
 
 Tables live in `app.ts` and `auth.ts`, re-exported from `schema/index.ts`. The `export *` there is deliberate: it stops a new table from being silently absent from the migration diff. Exempt that file in the lint config's overrides.
 
-**Keys are camelCase, columns are snake_case.** For the auth tables this is load-bearing: the Better Auth adapter resolves fields by object key, so `emailVerified` is Better Auth's name and not ours to rename.
+**Keys are camelCase, columns are snake_case.** For the auth tables this is load-bearing: the Better Auth adapter resolves fields by object key, so `emailVerified` is Better Auth's name and not ours to rename. Set `casing: "snake_case"` in both `createDb` and `drizzle.config.ts`; if they differ, queries name columns the migrations never created.
 
-`user` is a reserved word in Postgres, so double-quote it in raw SQL. User ids are `text`, because Better Auth generates string ids.
+SQLite has few column types, so the Drizzle mode carries the meaning:
+
+| Value | Column |
+| --- | --- |
+| Id | `text()`. User ids too, because Better Auth generates string ids |
+| Date and time | `integer({ mode: "timestamp_ms" })`: a `Date` in code, UTC milliseconds in the table |
+| Boolean | `integer({ mode: "boolean" })` |
+| JSON | `text({ mode: "json" }).$type<T>()` |
+| Money | `integer()`, in the smallest currency unit |
+| Enum | `text({ enum: STATUSES })`, with the list in `packages/shared`. That checks types only; add a `check()` when the database must refuse other values |
+
+Generated ids and dates come from small helpers in the schema file, so every table does it the same way:
+
+```ts
+const id = () => text().primaryKey().$defaultFn(() => crypto.randomUUID());
+const timestamp = () => integer({ mode: "timestamp_ms" });
+const createdAt = () => timestamp().notNull().$defaultFn(() => new Date());
+```
+
+`$defaultFn` runs in the app, so seed SQL must supply those values itself.
+
+In raw SQL, compare dates as milliseconds: `unixepoch()` returns seconds.
+
+D1 enforces foreign keys by default.
 
 ## Migrations
 
-```sh
-pnpm db:generate       # diff schema into a new migration
-pnpm db:migrate        # apply to staging/dev
-pnpm db:migrate:prod   # apply to production, by hand, after staging/dev
-pnpm db:studio
+```ts
+// packages/db/drizzle.config.ts
+export default defineConfig({
+  casing: "snake_case",
+  dialect: "sqlite",
+  out: "./migrations",
+  schema: "./src/schema/index.ts",
+});
 ```
 
-`drizzle-kit` runs in Node, so it reads `DATABASE_URL` from `packages/db/.env` and connects directly. Hyperdrive exists only inside Workers.
+```jsonc
+// apps/api/wrangler.jsonc: the top level is production
+"d1_databases": [
+  {
+    "binding": "DB",
+    "database_name": "<name>",
+    "database_id": "<id>",
+    "migrations_dir": "../../packages/db/migrations",
+  },
+],
+```
 
-- **Applied migrations are permanent.** Fix a bad one with a new guarded forward migration.
-- **Guard a tightening:** backfill, raise an exception if any row is still unfilled, and only then set `NOT NULL`.
+| Script | Runs | Does |
+| --- | --- | --- |
+| `pnpm db:generate` | `drizzle-kit generate` in `packages/db` | Diffs the schema into a new migration; needs no database or credentials |
+| `pnpm db:migrate:local` | `wrangler d1 migrations apply DB --local` in `apps/api` | Applies to the local database |
+| `pnpm db:migrate:remote` | `wrangler d1 migrations apply DB --remote` | Applies to production, by hand, before deploying the code that needs it |
+
+With a staging deploy, add `db:migrate:staging` (`wrangler d1 migrations apply DB --env dev --remote`) and run it before production.
+
+Wrangler records applied files in the `d1_migrations` table. It is the only tool that applies migrations: `drizzle-kit migrate` keeps a separate journal, and `drizzle-kit push` skips both the history and the seed rows.
+
+To inspect data, use `wrangler d1 execute DB --local --command "..."`, or the Cloudflare dashboard for a remote database.
+
+- **Read every generated migration before applying it.**
+- **Applied migrations are permanent.** Fix a bad one with a new forward migration.
+- **Backfill before a tightening.** In one migration, fill the rows, then set `NOT NULL`. A row still unfilled fails the copy, and that migration rolls back.
 - **Seed and reference rows belong in migrations.**
-- **Every database, development included, changes only through generate and migrate.** `db:push` skips the journal and the seed rows.
+
+### Table rebuilds can delete child rows
+
+SQLite can't alter most column properties in place. For a new `NOT NULL`, a type change or a changed foreign key, `drizzle-kit` creates a new table, copies the rows, drops the old table and renames the new one.
+
+**Dropping a table that others reference with `ON DELETE CASCADE` deletes their rows.** Rebuilding `user` this way can wipe sessions, accounts and everything a user owns. The generated `PRAGMA foreign_keys=OFF` doesn't prevent it, because SQLite ignores that pragma inside a transaction. `PRAGMA defer_foreign_keys = on` delays constraint checks but doesn't stop cascades.
+
+- Prefer changes that need no rebuild: add a nullable column, add a column with a constant default, or rename a column.
+- For a rebuild with no cascading children, replace the `foreign_keys` pragmas with `PRAGMA defer_foreign_keys = on;` at the top.
+- For a rebuild with cascading children, copy the child rows to a holding table first and restore them after, in the same migration. Compare row counts on a copy of real data before production.
+
+D1 Time Travel can restore a database to an earlier minute. Note the time before every production migration.
+
+### Drizzle v1
+
+This guide targets stable Drizzle 0.x, which writes flat files (`migrations/0000_name.sql`). Two things change in v1:
+
+- Each migration gets its own folder, so add `"migrations_pattern": "../../packages/db/migrations/*/migration.sql"` beside `migrations_dir`. Converting the history renames files Wrangler has already recorded, so reconcile `d1_migrations` before applying anything.
+- The `casing` option is replaced by `snakeCase.table(...)` from `drizzle-orm/sqlite-core`.
 
 ## Atomic writes
 
-Use no stored functions or triggers. Each write that races closes its race one of two ways:
+D1 has no interactive transactions: it rejects `BEGIN` and `COMMIT`, so `db.transaction()` doesn't work, and there are no row locks. **Never read a value, decide in JavaScript and then write it.** Another request can write in between. Close each race one of these ways:
 
-- **One conditional `UPDATE`** that checks and writes together, with the limit inside the `WHERE`.
-- **A transaction that locks first** (`.for("update")`) and then decides.
+**One conditional `UPDATE`** that checks and writes together, with the limit inside the `WHERE`. No returned row means the check failed:
 
-A transaction holds its one edge connection until it commits. Side effects that triggers would have done live in the app, for example new-user provisioning in Better Auth's `user.create.after` hook, which runs after the signup transaction commits.
+```ts
+const [claimed] = await db
+  .update(workspace)
+  .set({ seatsUsed: sql`${workspace.seatsUsed} + 1` })
+  .where(and(eq(workspace.id, workspaceId), lt(workspace.seatsUsed, workspace.seatLimit)))
+  .returning();
+if (!claimed) {
+  return c.json({ code: "no_seats", error: "No seats left" }, 409);
+}
+```
+
+**A unique constraint with an upsert** (`onConflictDoUpdate`, `onConflictDoNothing`) when the race is two requests creating the same row.
+
+**`db.batch([...])`** when several writes must land together. The statements run in order in one transaction, and an error in any of them rolls back all of them.
+
+**An `UPDATE` that matches no rows is not an error,** so the rest of the batch still commits. When a later write depends on an earlier check, make the failed check an error with a constraint:
+
+```ts
+// The table has check("credits_not_negative", sql`${table.credits} >= 0`)
+await db.batch([
+  db.update(account).set({ credits: sql`${account.credits} - 1` }).where(eq(account.id, accountId)),
+  db.insert(job).values({ accountId, id: jobId }), // rolled back when credits would go below 0
+]);
+```
+
+Use no triggers. Side effects they would have done live in the app, for example new-user provisioning in Better Auth's `user.create.after` hook. Signup is not one transaction on D1, so a failure in the hook leaves the user in place: make provisioning safe to run twice.
 
 ## Where new code goes
 
@@ -111,17 +194,18 @@ A transaction holds its one edge connection until it commits. Side effects that 
 | A query | `getDb(c.env)` inside the handler |
 | A new table | `schema/app.ts`, then generate and migrate |
 | A change to an auth table | a CLI candidate reviewed into `schema/auth.ts`, then migrate |
-| Something that must be atomic | a conditional update or a locking transaction |
+| Something that must be atomic | a conditional update, a constraint or a batch |
 | Seed or reference rows | a migration |
-| A backfill or a constraint tightening | a new guarded migration |
+| A backfill or a constraint tightening | a new migration, checked for a table rebuild |
 
 ## Databases
 
-Use two Neon databases and no local Postgres.
-
 | Database | Reached by |
 | --- | --- |
-| Production | Production Hyperdrive; `PROD_DATABASE_URL` in `packages/db/.env` |
-| Staging/dev | Staging Hyperdrive when deployed; `DATABASE_URL` in `packages/db/.env`; `apps/api/.env` for `pnpm dev` |
+| Production | the top-level `DB` binding; `--remote` |
+| Staging, once there is a staging deploy | the `DB` binding under `env.dev`; `--env dev --remote` |
+| Local | `pnpm dev`; `--local`. A SQLite file under `apps/api/.wrangler/`, untracked |
 
-In `pnpm dev`, `env.HYPERDRIVE.connectionString` is the staging/dev URL from `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`, and the Worker connects to Neon directly. Every Hyperdrive origin uses Neon's direct, unpooled endpoint.
+`wrangler dev` uses the local database by default. It needs no account or network and can't touch shared data. Leave `"remote": true` off the binding. Run `pnpm db:migrate:local` after cloning and after pulling a new migration. To start over, delete the local state and migrate again.
+
+Wrangler doesn't inherit bindings into environments, so `env.dev` repeats the whole `d1_databases` block with staging's name and id.

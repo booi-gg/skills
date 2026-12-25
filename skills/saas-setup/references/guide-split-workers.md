@@ -1,5 +1,5 @@
 ---
-version: 1.1.0
+version: 2.0.0
 ---
 
 # Split Workers: web + api
@@ -19,7 +19,7 @@ Placeholders used throughout:
 ## The rule
 
 - The **web** Worker is the web app and nothing else. Stock TanStack Start server entry, no custom routing, no API handlers, no server functions that touch data. No database, R2, queues, crons, rate limits, or secrets.
-- The **api** Worker owns everything else: Hyperdrive, R2, queues, crons, rate limits, Better Auth, all secrets.
+- The **api** Worker owns everything else: D1, R2, queues, crons, rate limits, Better Auth, all secrets.
 - **Every** API call — from the browser or anywhere else — goes to `api.example.app`. The web Worker never proxies or calls the database.
 
 ## The shape
@@ -126,7 +126,7 @@ apps/
     drizzle.config.ts, migrations
 ```
 
-- DB tooling (drizzle, pg, migrations, auth schema generation), logging, email, payment integrations → `apps/api`.
+- DB tooling (drizzle, migrations, auth schema generation), logging, email, payment integrations → `apps/api`.
 - React, router, UI, design system → `apps/main`.
 - `apps/main` depends on `@repo/api` **for types only** (`AppType` for `hc`). Import with `import type` so no backend code enters the web bundle. Add a lint rule (Oxlint `no-restricted-imports`, `allowTypeImports`) in `apps/main` that bans value imports from `@repo/api`.
 
@@ -176,7 +176,14 @@ export default {
   "compatibility_date": "<date>",
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{ "pattern": "api.example.app", "custom_domain": true }],
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<id>" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "<name>",
+      "database_id": "<id>",
+      "migrations_dir": "../../packages/db/migrations",
+    },
+  ],
   "r2_buckets": [{ "binding": "R2", "bucket_name": "<bucket>" }],
   "queues": { "producers": [], "consumers": [] },
   "ratelimits": [],
@@ -189,7 +196,7 @@ export default {
   "env": {
     "dev": {
       "name": "my-app-api-dev",
-      // dev Hyperdrive, bucket, queues, rate-limit namespaces, dev vars
+      // staging D1 database, bucket, queues, rate-limit namespaces, dev vars
     },
   },
 }
@@ -235,6 +242,7 @@ Two processes, two ports:
 
 - The dashboard is on `admin.localhost`, and Chrome never shares a `localhost` cookie with `*.localhost` (`Domain=localhost` stays host-only, and the two are different sites). So the api runs under the same name: cookies ignore ports, and a host-only `admin.localhost` cookie set by `admin.localhost:8787` reaches `admin.localhost:3000`, for browser calls and SSR forwarding alike. Leave `crossSubDomainCookies` disabled in dev. The apex doesn't see the session in dev; nothing there reads it.
 - api dev vars: `WEB_ORIGIN=http://localhost:3000`, `API_URL=http://admin.localhost:8787`; Better Auth `trustedOrigins` adds the dashboard (`http://admin.localhost:3000`) on its own.
+- `wrangler dev` uses a local D1 database. Run `pnpm db:migrate:local` before the first start (see [`guide-db.md`](./guide-db.md)).
 - web dev env: `CLIENT_API_URL=http://admin.localhost:8787`.
 - Google takes plain-http callbacks on `localhost` only, so in dev Google returns to `http://localhost:8787/auth/callback/google` (register that one). Better Auth's `oAuthProxy` plugin, on in dev only (`apps/api/src/lib/auth.ts`), hands the profile, encrypted and valid for a minute, to `admin.localhost:8787`, which sets the session cookie there. Production and staging use the normal callback.
 
@@ -247,6 +255,7 @@ Independent. Order only matters when a change spans both:
 
 ### Go-live checklist
 
+- [ ] Create the production D1 database, put its id in the api `wrangler.jsonc`, and run `pnpm db:migrate:remote` before the first deploy.
 - [ ] Add the zone to Cloudflare.
 - [ ] Custom domains in both `wrangler.jsonc` files: `example.app` and `admin.example.app` on web, `api.example.app` on api. Drop `workers_dev`.
 - [ ] Set `CLIENT_ROOT_DOMAIN` (web build vars) and `COOKIE_DOMAIN`, `WEB_ORIGIN`, `ALLOWED_ORIGINS` (api vars) to the root domain.

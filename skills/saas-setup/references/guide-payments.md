@@ -1,5 +1,5 @@
 ---
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Payments
@@ -291,7 +291,7 @@ Check each provider's current docs while writing its adapter:
 
 3. Buy with `4242 4242 4242 4242`, any future date and any CVC. `4000 0000 0000 0341` attaches but fails on renewal, which produces `past_due`.
 
-Test `billing.service.ts` with a fake `PaymentProvider` (an in-memory object implementing the interface) against local Postgres: the webhook arriving before and after the return page, the same webhook twice, a cancellation, a full refund, a second subscription refused, and access computed from mixed rows. The test refuses any non-localhost database and cleans up after itself.
+Test `billing.service.ts` with a fake `PaymentProvider` (an in-memory object implementing the interface) against a local D1 database: the webhook arriving before and after the return page, the same webhook twice, a cancellation, a full refund, a second subscription refused, and access computed from mixed rows. The test never uses a `remote: true` binding, and it cleans up after itself.
 
 ## Why it's built this way
 

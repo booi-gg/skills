@@ -1,5 +1,5 @@
 ---
-version: 1.0.0
+version: 2.0.0
 ---
 
 vite plus (vp) - monorepo tasks (vp run)
@@ -10,7 +10,7 @@ shadcn tailwind
 
 vite plus - (lint: oxlint, format: oxfmt; ultracite presets)
 
-drizzle better-auth postgres
+drizzle better-auth cloudflare d1 (sqlite)
 
 cloudflare worker hono, (with - pino, zod-validator)
 

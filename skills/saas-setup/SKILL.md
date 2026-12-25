@@ -1,8 +1,8 @@
 ---
 name: saas-setup
-description: Full-stack SaaS setup with TanStack Start, Hono, Better Auth, Drizzle and Vite+, deployed on Cloudflare Workers. Use when scaffolding a project or changing its repo layout, Workers split, routes, hosts, marketing pages, feature modules, auth, database, payments and subscriptions, email, analytics, design system (boards, colour tokens, shared UI), icons, lint config, blog, product copy or context docs (`context/*.context.md`).
+description: Full-stack SaaS setup with TanStack Start, Hono, Better Auth, Drizzle on Cloudflare D1 and Vite+, deployed on Cloudflare Workers. Use when scaffolding a project or changing its repo layout, Workers split, routes, hosts, marketing pages, feature modules, auth, database, payments and subscriptions, email, analytics, design system (boards, colour tokens, shared UI), icons, lint config, blog, product copy or context docs (`context/*.context.md`).
 metadata:
-  version: 5.0.0
+  version: 6.0.0
 ---
 
 # Project setup

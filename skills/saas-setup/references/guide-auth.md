@@ -1,5 +1,5 @@
 ---
-version: 1.0.1
+version: 2.0.0
 ---
 
 # Auth Guide
@@ -29,7 +29,7 @@ Three rules carry the rest:
 ```ts
 export function createAuth(env: IEnv) {
   return betterAuth({
-    database: drizzleAdapter(getDb(env), { provider: "pg", schema }),
+    database: drizzleAdapter(getDb(env), { provider: "sqlite", schema }),
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.API_URL,
     basePath: "/auth",
@@ -38,7 +38,9 @@ export function createAuth(env: IEnv) {
 }
 ```
 
-Worker bindings exist only inside an invocation. A module-scope `betterAuth({...})` would throw at import or capture the first request's bindings, and it would hold a cached database client, which hangs the Worker (see [`guide-db.md`](./guide-db.md)). Read published Node examples as shapes to adapt.
+Worker bindings exist only inside an invocation. A module-scope `betterAuth({...})` would throw at import or capture the first request's bindings. Read published Node examples as shapes to adapt.
+
+Leave the adapter's `transaction` option off, its default: D1 has no interactive transactions (see [`guide-db.md`](./guide-db.md)).
 
 **`nodejs_compat` is required.** Better Auth uses `AsyncLocalStorage`. Without the flag, auth breaks at runtime and builds fine.
 
@@ -66,7 +68,7 @@ session: {
 },
 ```
 
-`cookieCache` puts signed session data in the cookie, so most API calls cost no Postgres round trip. The tradeoff is revocation lag: a signed-out or banned user stays valid until the window expires. Size `maxAge` by how fast revocation must bite.
+`cookieCache` puts signed session data in the cookie, so most API calls cost no database round trip. The tradeoff is revocation lag: a signed-out or banned user stays valid until the window expires. Size `maxAge` by how fast revocation must bite.
 
 **Rate limiting.** `storage: "database"` is mandatory on Workers. The in-memory default doesn't survive across isolates, which is the same as no limit. Counters live in the `rate_limit` table, and tight rules go on the sign-in and email-sending routes.
 
@@ -100,7 +102,7 @@ This stops a later Google sign-in from linking into an unverified account on an 
 
 Better Auth owns `user`, `session`, `account`, `verification` and `rate_limit`. Generate a candidate with the Better Auth CLI, using a CLI-only instance with inert bindings, because the CLI needs a module-scope `auth` and the runtime uses a factory.
 
-Diff the candidate against `schema/auth.ts` and port the meaningful changes, keeping `withTimezone` timestamps and stable constraint names. Then generate and migrate. Repeat after upgrading `better-auth` or adding a plugin, and pin the runtime and CLI to one version.
+Diff the candidate against `schema/auth.ts` and port the meaningful changes, keeping `integer({ mode: "timestamp_ms" })` dates and stable constraint names. Then generate and migrate. Repeat after upgrading `better-auth` or adding a plugin, and pin the runtime and CLI to one version.
 
 Object keys must stay Better Auth's camelCase field names, because the adapter resolves by key.
 
@@ -195,7 +197,7 @@ A missing localhost entry is the most common cause of "OAuth works in prod, not 
 | --- | --- |
 | OAuth errors on the provider's page | `basePath` and the mount differ, or the callback isn't registered |
 | Auth breaks at runtime, builds fine | `nodejs_compat` removed |
-| Wrong database or secrets after deploy, or requests hang | Module-scope `betterAuth()` |
+| Wrong database or secrets after deploy | Module-scope `betterAuth()` |
 | Signed-out user keeps working for ~5 minutes | `cookieCache.maxAge`, expected |
 | Rate limits never trigger | `storage` is not `"database"` |
 | Rate limits fire for users behind a VPN | `ipAddressHeaders` not pinned to `cf-connecting-ip` |
@@ -207,7 +209,7 @@ A missing localhost entry is the most common cause of "OAuth works in prod, not 
 
 ## Known rough edges
 
-- **`createAuth(env)` runs on every authorized request.** `cookieCache` saves the database round trip but not the construction. Memoizing it at module scope hangs the Worker.
+- **`createAuth(env)` runs on every authorized request.** `cookieCache` saves the database round trip but not the construction. Don't memoize it at module scope: it would keep the first request's bindings.
 - **`Set-Cookie` from the middleware is dropped.** `auth.api.getSession` can produce a refresh cookie that the middleware discards. The client's `useSession()` polling goes through `auth.handler`, which does set it, so check this before changing how the client polls.
 
 ## Reference
