@@ -1,8 +1,8 @@
 ---
 name: saas-setup
-description: Full-stack SaaS setup with TanStack Start, Hono, Better Auth, Drizzle on Cloudflare D1 and Vite+, deployed on Cloudflare Workers. Use when scaffolding a project or changing its repo layout, Workers split, routes, hosts, marketing pages, feature modules, auth, database, payments and subscriptions, email, analytics, design system (boards, colour tokens, shared UI), icons, lint config, blog, product copy or context docs (`context/*.context.md`).
+description: Full-stack SaaS setup with TanStack Start, Hono, Better Auth, Drizzle on Cloudflare D1 and Vite+, deployed on Cloudflare Workers (`cloudflare.config.ts`, `cf`). Use when scaffolding a project or changing its repo layout, Workers split, routes, hosts, marketing pages, feature modules, auth, database, payments and subscriptions, email, analytics, design system (boards, colour tokens, shared UI), icons, lint config, blog, product copy or context docs (`context/*.context.md`).
 metadata:
-  version: 6.0.0
+  version: 7.0.0
 ---
 
 # Project setup
@@ -32,11 +32,11 @@ A monorepo for a SaaS that sells software (subscriptions and one-time purchases)
 | Google One Tap or Identity Services | `guide-gis.md`, `guide-auth.md` |
 | Schema, migrations, atomic writes | `guide-db.md` |
 | Subscriptions, one-time purchases, checkout, billing portal, gating a feature on a plan, payment webhooks, changing payment provider | `guide-payments.md`, `guide-db.md` |
-| Sending email, adding a sender | `guide-mail.md` |
+| Sending email, adding a sender, choosing AWS SES or Resend | `guide-mail.md` |
 | Product analytics, error tracking, client logs, adding an event, changing vendor | `guide-analytics.md`, `guide-lint.md` |
 | Host routing: apex and `admin.{ROOT_DOMAIN}`, prerendering, go-live domains | `guide-route.md`, `guide-split-workers.md` |
 | Starting the look of an app: Claude Design boards, `PRODUCT.md`, `DESIGN.md`, rebrand, new theme | `guide-design.md`, `guide-ds.md` |
-| `packages/ds`: a colour token, a shared component, Storybook, shadcn | `guide-ds.md` |
+| `packages/ds`: a colour token, a Base UI component, the `/components` page | `guide-ds.md` |
 | Icons: adding a library icon, drawing a custom one, changing icon library | `guide-icons.md`, `guide-lint.md` |
 | Lint, format, workspace tasks | `guide-lint.md` |
 | Blog | `guide-blog.md` |

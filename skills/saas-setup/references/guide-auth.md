@@ -1,5 +1,5 @@
 ---
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Auth Guide
@@ -22,7 +22,7 @@ Three rules carry the rest:
 | `packages/db/src/schema/auth.ts` | Reviewed auth tables. |
 | `apps/main/src/lib/auth/auth-client.ts` | The browser instance: hooks and sign-in calls. |
 | `apps/main/src/lib/auth/session.ts` | Reads the session during SSR, forwarding the cookie to the api. |
-| `apps/api/.dev.vars`, wrangler secrets | Secrets and provider credentials. |
+| `apps/api/.dev.vars`, Cloudflare secrets | Secrets and provider credentials. |
 
 ## The per-request instance
 
@@ -174,7 +174,7 @@ A missing localhost entry is the most common cause of "OAuth works in prod, not 
 
 ## Setup checklist
 
-- [ ] `nodejs_compat` is in `compatibility_flags`
+- [ ] `nodejs_compat` is in `compatibilityFlags`
 - [ ] Runtime auth uses `createAuth(env)`
 - [ ] `basePath` equals the mount path
 - [ ] CORS runs before the `/auth/*` mount, with `credentials: true`
@@ -182,7 +182,7 @@ A missing localhost entry is the most common cause of "OAuth works in prod, not 
 - [ ] `tanstackStartCookies()` appears in no file
 - [ ] The CLI candidate was reviewed into the schema and applied by a migration
 - [ ] The secret is 32+ random characters and differs per environment
-- [ ] Secrets are in `.dev.vars` or wrangler secrets, and none are `CLIENT_`-prefixed
+- [ ] Secrets are declared with `bindings.secret()`, held in `.dev.vars` or Cloudflare secrets, and none are `CLIENT_`-prefixed
 - [ ] Provider callback registered for every origin, localhost included
 - [ ] `rateLimit.storage` is `"database"`
 - [ ] `ipAddressHeaders` is exactly `["cf-connecting-ip"]`

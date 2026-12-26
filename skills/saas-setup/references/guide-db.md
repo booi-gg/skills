@@ -1,5 +1,5 @@
 ---
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Database: Drizzle on Cloudflare D1
@@ -15,7 +15,7 @@ Auth's tables and adapter are in [`guide-auth.md`](./guide-auth.md).
 | Database | Cloudflare D1 (SQLite) |
 | Worker database access | the `DB` binding on `apps/api`; no connection string, no pool |
 | Query builder | `drizzle-orm`, through `drizzle-orm/d1` |
-| Migrations | `drizzle-kit` generates them into `packages/db/migrations/`; `wrangler` applies them |
+| Migrations | `drizzle-kit` generates them into `packages/db/migrations/`; `cf d1 migrations apply` applies them |
 | Race-sensitive writes | Conditional updates, constraints and `db.batch()` |
 
 ```text
@@ -106,29 +106,26 @@ export default defineConfig({
 });
 ```
 
-```jsonc
-// apps/api/wrangler.jsonc: the top level is production
-"d1_databases": [
-  {
-    "binding": "DB",
-    "database_name": "<name>",
-    "database_id": "<id>",
-    "migrations_dir": "../../packages/db/migrations",
-  },
-],
+```ts
+// apps/api/cloudflare.config.ts, under worker.env. Each mode names its own database.
+DB: bindings.d1({ name: "<name>", id: "<id for this mode>" }),
 ```
+
+`cf` takes the database **id**, not its name or binding, and does not read the migrations folder from the config, so the scripts in `apps/api/package.json` carry both. Keep the ids there the same as in the config.
 
 | Script | Runs | Does |
 | --- | --- | --- |
 | `pnpm db:generate` | `drizzle-kit generate` in `packages/db` | Diffs the schema into a new migration; needs no database or credentials |
-| `pnpm db:migrate:local` | `wrangler d1 migrations apply DB --local` in `apps/api` | Applies to the local database |
-| `pnpm db:migrate:remote` | `wrangler d1 migrations apply DB --remote` | Applies to production, by hand, before deploying the code that needs it |
+| `pnpm db:migrate:local` | `cf d1 migrations apply <id> --local --dir ../../packages/db/migrations` | Applies to the local database |
+| `pnpm db:migrate:remote` | the same without `--local` | Applies to production, by hand, before deploying the code that needs it |
 
-With a staging deploy, add `db:migrate:staging` (`wrangler d1 migrations apply DB --env dev --remote`) and run it before production.
+With a staging deploy, add `db:migrate:staging` (`cf d1 migrations apply <staging id> --mode staging --dir ../../packages/db/migrations`) and run it before production.
 
-Wrangler records applied files in the `d1_migrations` table. It is the only tool that applies migrations: `drizzle-kit migrate` keeps a separate journal, and `drizzle-kit push` skips both the history and the seed rows.
+**Without `--local`, `cf d1` works on the real database.**
 
-To inspect data, use `wrangler d1 execute DB --local --command "..."`, or the Cloudflare dashboard for a remote database.
+Applied files are recorded in the `d1_migrations` table. `cf d1 migrations apply` is the only tool that applies them: `drizzle-kit migrate` keeps a separate journal, and `drizzle-kit push` skips both the history and the seed rows.
+
+To inspect data, use `cf d1 query <id> --local --sql "..."`, or the Cloudflare dashboard for a remote database.
 
 - **Read every generated migration before applying it.**
 - **Applied migrations are permanent.** Fix a bad one with a new forward migration.
@@ -151,7 +148,7 @@ D1 Time Travel can restore a database to an earlier minute. Note the time before
 
 This guide targets stable Drizzle 0.x, which writes flat files (`migrations/0000_name.sql`). Two things change in v1:
 
-- Each migration gets its own folder, so add `"migrations_pattern": "../../packages/db/migrations/*/migration.sql"` beside `migrations_dir`. Converting the history renames files Wrangler has already recorded, so reconcile `d1_migrations` before applying anything.
+- Each migration gets its own folder, so add `--pattern "../../packages/db/migrations/*/migration.sql"` to each migrate script. Converting the history renames files already recorded, so reconcile `d1_migrations` before applying anything.
 - The `casing` option is replaced by `snakeCase.table(...)` from `drizzle-orm/sqlite-core`.
 
 ## Atomic writes
@@ -203,9 +200,7 @@ Use no triggers. Side effects they would have done live in the app, for example 
 | Database | Reached by |
 | --- | --- |
 | Production | the top-level `DB` binding; `--remote` |
-| Staging, once there is a staging deploy | the `DB` binding under `env.dev`; `--env dev --remote` |
-| Local | `pnpm dev`; `--local`. A SQLite file under `apps/api/.wrangler/`, untracked |
+| Staging, once there is a staging deploy | the `DB` binding in `staging` mode; `--mode staging` |
+| Local | `pnpm dev`; `--local`. A SQLite file under `apps/api/.cloudflare/state/`, untracked |
 
-`wrangler dev` uses the local database by default. It needs no account or network and can't touch shared data. Leave `"remote": true` off the binding. Run `pnpm db:migrate:local` after cloning and after pulling a new migration. To start over, delete the local state and migrate again.
-
-Wrangler doesn't inherit bindings into environments, so `env.dev` repeats the whole `d1_databases` block with staging's name and id.
+`vite dev` uses the local database by default. It needs no account or network and can't touch shared data. Leave `dev: { remote: true }` off the binding. Run `pnpm db:migrate:local` after cloning and after pulling a new migration. To start over, delete the local state and migrate again.

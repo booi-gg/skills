@@ -1,5 +1,5 @@
 ---
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Backend: the Hono api Worker
@@ -52,7 +52,7 @@ export type AppType = typeof app;
 
 - **Use pino's browser build**, which hands each finished log object to a plain `write` function. If the bundler resolves the Node build, alias `pino` to `pino/browser.js`. It must be an alias, because `hono-pino` does its own `import pino from "pino"`.
 - **In dev**, pipe each log object through pino-pretty's `prettyFactory` and `console.log` the result.
-- **In production**, `console.log(JSON.stringify(log))`, the shape `wrangler tail` and Workers Logs index.
+- **In production**, `console.log(JSON.stringify(log))`, the shape `cf observability tail --worker <name>` and Workers Logs index.
 
 Timestamps print UTC because workerd forces `TZ=UTC`, which matches production.
 

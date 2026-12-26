@@ -1,12 +1,12 @@
 ---
-version: 1.0.1
+version: 2.0.0
 ---
 
 # Icons package
 
 Every icon the apps render comes from one workspace package, `packages/icons` (`@pkg/icons`). It re-exports the icons in use from [Phosphor](https://phosphoricons.com) (`@phosphor-icons/react`), one module per icon, and holds any custom icons. Read this before adding an icon, drawing a custom one or changing the icon library.
 
-**The rule:** apps and packages import icons only from `@pkg/icons`, never from the library. A lint rule enforces it. The one exception is vendored shadcn output (see [packages/ds](#packagesds-and-shadcn)).
+**The rule:** apps and packages import icons only from `@pkg/icons`, never from the library. A lint rule enforces it. `packages/ds` follows the same rule.
 
 ## The shape
 
@@ -201,7 +201,7 @@ const PLATFORM_ICONS: Record<Platform, Icon> = { x: XLogoIcon, /* … */ };
 
 - **Decorative by default.** An icon beside text gets `aria-hidden`. An icon-only control is named by its control (`aria-label`, or `sr-only` text), not by the icon.
 - **`alt` only for an icon that stands alone and means something,** with no control around it. It renders a `<title>` inside the `<svg>`.
-- **Size from CSS or `size`.** With no `size` prop and no `IconContext`, the `<svg>` has no width or height, so the parent's CSS sizes it (shadcn buttons size child `svg`s). Use `className="size-6"` or `size={24}` when there is no such parent. Do not mix the two on one icon.
+- **Size from CSS or `size`.** With no `size` prop and no `IconContext`, the `<svg>` has no width or height, so the parent's CSS sizes it (a button can size its child `svg`s). Use `className="size-6"` or `size={24}` when there is no such parent. Do not mix the two on one icon.
 - **Colour from the text.** Icons fill with `currentColor`; set the text colour on the icon or its parent. Use the `color` prop only for a colour the design tokens cannot express.
 - **`weight`** (`thin`, `light`, `regular`, `bold`, `fill`, `duotone`) picks the drawing. `regular` is the default; use `fill` for selected or emphasised states.
 - **`Icon` for maps and props.** A component that takes an icon takes `Icon` (the component), not a rendered element, so it can set the props itself.
@@ -209,11 +209,9 @@ const PLATFORM_ICONS: Record<Platform, Icon> = { x: XLogoIcon, /* … */ };
 
 Icons render on the server. The default (non-SSR) Phosphor build works in SSR because it reads `IconContext` only for defaults; do not switch to the `ssr` entry.
 
-## `packages/ds` and shadcn
+## `packages/ds`
 
-shadcn writes components that import `lucide-react` directly (`iconLibrary: "lucide"` in `components.json`, see [`guide-ds.md`](./guide-ds.md)). That output lives in `packages/ds/src/shadcn/`, is vendored, and is excluded from lint, so its Lucide imports stay as the CLI wrote them. Rewriting them would be undone by the next `shadcn add`.
-
-Everything else in `packages/ds` (hand-written components, stories) imports from `@pkg/icons` like the apps, and `packages/ds` lists `@pkg/icons` as a dependency once it has one such import. Lucide never appears outside `packages/ds/src/shadcn/`.
+Components in `packages/ds` import from `@pkg/icons` like the apps, and `packages/ds` lists `@pkg/icons` as a dependency once it has one such import.
 
 ## Changing the icon library
 
@@ -234,7 +232,6 @@ Because nothing outside `packages/icons` names the library, a swap is contained 
 - [ ] Each custom icon is one file in `src/icons/`, built on `IconBase` from `@phosphor-icons/react/lib`, on the 256 grid, with no hard-coded colours, typed as `Icon`.
 - [ ] Every consumer lists `"@pkg/icons": "workspace:*"`.
 - [ ] The `no-restricted-imports` pattern bans `@phosphor-icons/*` in every package but `packages/icons`, and `oxc/no-barrel-file` is off for `packages/icons/src/index.ts`.
-- [ ] Lucide appears only in `packages/ds/src/shadcn/`.
 - [ ] Icons beside text are `aria-hidden`; icon-only controls carry an accessible name.
 
 ## Why it's built this way
@@ -247,4 +244,3 @@ Because nothing outside `packages/icons` names the library, a swap is contained 
 | Per-icon subpaths | The dev server loads one module per icon instead of the whole library, and the import says exactly which drawing ships. |
 | Phosphor | Six weights from one set, a consistent 256 grid, and a base component that makes custom icons first-class. |
 | Lint rule, not convention | A direct import works and looks harmless in review; only the rule keeps the set in one place. |
-| Lucide left in vendored shadcn | Fighting the generator costs more than a second library inside one folder that nobody edits by hand. |

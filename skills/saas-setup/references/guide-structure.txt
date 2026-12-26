@@ -1,5 +1,5 @@
 ---
-version: 3.0.0
+version: 4.0.0
 ---
 
 <repo-root>/
@@ -67,7 +67,7 @@ version: 3.0.0
 │   │   │   └── router.tsx
 │   │   │
 │   │   ├── vite.config.ts
-│   │   ├── wrangler.jsonc           # main = TanStack Start default server entry, no bindings
+│   │   ├── cloudflare.config.ts     # TanStack Start default server entry, no bindings
 │   │   ├── package.json
 │   │   └── tsconfig.json
 │   │
@@ -95,7 +95,9 @@ version: 3.0.0
 │   │   │       ├── auth.ts          # Better Auth config
 │   │   │       └── validation.ts
 │   │   │
-│   │   ├── wrangler.jsonc           # D1, R2, queues, crons, rate limits, secrets
+│   │   ├── cloudflare.config.ts     # D1, R2, queues, crons, rate limits, secrets
+│   │   ├── vite.config.ts
+│   │   ├── vitest.config.ts
 │   │   ├── package.json
 │   │   └── tsconfig.json
 │   │
@@ -121,7 +123,6 @@ version: 3.0.0
 │   │   │       ├── ds.css           # What apps import
 │   │   │       ├── colors.css       # Every colour token, and the only place for one
 │   │   │       └── theme.css        # Fonts, type, radius, spacing, shadow
-│   │   └── stories/
 │   │
 │   ├── icons/                        # Every icon the apps use (guide-icons.md)
 │   │   └── src/

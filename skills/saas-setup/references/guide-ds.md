@@ -1,10 +1,12 @@
 ---
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Set up the design-system package
 
-Build the shared UI package, `packages/ds` (`@pkg/ds`). Every reusable component and every colour token lives here. Names, tokens, fonts and components come from the project's approved design boards; make those first with [`guide-design.md`](./guide-design.md). It is a private workspace package consumed directly from TypeScript source. It owns reusable UI, its theme, and its Storybook; applications own product screens and app-shell CSS.
+Build the shared UI package, `packages/ds` (`@pkg/ds`). Every reusable component and every colour token lives here. Names, tokens, fonts and components come from the project's approved design boards; make those first with [`guide-design.md`](./guide-design.md). It is a private workspace package consumed directly from TypeScript source. It owns reusable UI and its theme; applications own product screens and app-shell CSS.
+
+**Components are written by hand on [Base UI](https://base-ui.com).** No shadcn, no Storybook. One development-only page in the app shows every component.
 
 ## Outcome
 
@@ -16,20 +18,11 @@ workspace root
 ├── pnpm-workspace.yaml
 ├── packages/
 │   ├── ds/
-│   │   ├── .storybook/
-│   │   │   ├── main.ts
-│   │   │   ├── preview.css
-│   │   │   └── preview.ts
 │   │   ├── src/
 │   │   │   ├── components/
-│   │   │   │   ├── index.ts
 │   │   │   │   └── <component>.tsx
-│   │   │   ├── shadcn/                 optional: generated files, never hand-edited
-│   │   │   ├── labs/
-│   │   │   │   └── index.ts
 │   │   │   ├── lib/
-│   │   │   │   ├── index.ts
-│   │   │   │   └── utils.ts
+│   │   │   │   └── cn.ts
 │   │   │   ├── fonts/                  optional self-hosted fonts
 │   │   │   ├── styles/
 │   │   │   │   ├── ds.css              imports only
@@ -37,12 +30,8 @@ workspace root
 │   │   │   │   ├── theme.css           fonts, type, radius, spacing, shadow
 │   │   │   │   ├── base.css            element defaults
 │   │   │   │   └── overrides.css       portal pieces with no className hook
-│   │   │   ├── index.ts
+│   │   │   ├── index.ts                the public list of exports
 │   │   │   └── vite-env.d.ts
-│   │   ├── stories/
-│   │   │   └── <component>.stories.tsx
-│   │   ├── scripts/                    optional: shadcn-add.mjs, ds-classes.mjs
-│   │   ├── components.json             optional: only with shadcn
 │   │   ├── package.json
 │   │   └── tsconfig.json
 │   └── typescript-config/
@@ -57,11 +46,11 @@ workspace root
 The setup is complete when:
 
 - the DS package typechecks;
-- Storybook builds and renders styled components;
+- the `/components` page renders every component and state, styled;
 - a consumer imports JavaScript from the package root;
 - a consumer imports CSS from the explicit CSS subpath;
 - Tailwind generates utilities used inside both the DS source and consumer source;
-- a component can be added through shadcn, adapted, exported, documented, and consumed without a deep import.
+- a component can be added, exported, shown on `/components`, and consumed without a deep import.
 
 ## Establish the boundary first
 
@@ -78,27 +67,24 @@ Inspect the target workspace before changing files. Resolve these facts from exi
 
 Use this guide unchanged for a private monorepo package compiled by its consumer. A publishable package is a different boundary: it needs a build output, declaration emission, published CSS handling, an externalization policy, and `exports` pointing to `dist`. Confirm that architecture before adapting this guide.
 
-## Reference architecture studied
-
-The reference package has these defining choices:
+## The choices
 
 | Concern | Choice |
 | --- | --- |
 | Package | private ESM workspace package named `@pkg/ds` |
 | Distribution | exports `src/index.ts` directly; no DS build artifact |
 | React | peer dependency and dev dependency |
+| Behaviour | Base UI primitives, wrapped by hand |
 | Styling | Tailwind CSS v4, CSS-first configuration |
 | Colour | one file, `colors.css`: raw values → roles → Tailwind names |
 | Rest of the theme | `theme.css`: fonts, type, radius, spacing, shadow |
-| shadcn | `base-nova`, Base UI, CSS variables, Lucide icons, no RSC |
 | Components | typed wrappers, `data-slot`, `className` override via `cn` |
 | Variants | `class-variance-authority` only when a real variant matrix exists |
-| Public API | `src/components/index.ts` → `src/index.ts` |
-| Experimental UI | `src/labs`, still exported through the package root |
-| Docs | colocated package-level Storybook with stories outside `src` |
+| Public API | `src/index.ts` names each export |
+| Docs | the app's `/components` page, development only |
 | Consumer | imports `@pkg/ds` and `@pkg/ds/ds.css` |
 
-These choices are coupled. In particular, direct source exports make `@source ".."` and consumer-side Tailwind/Vite compilation essential.
+Direct source exports make `@source ".."` and consumer-side Tailwind/Vite compilation essential.
 
 ## 1. Register the workspace package
 
@@ -123,37 +109,22 @@ Create `packages/ds/package.json`. Match versions already used by the target rep
     ".": "./src/index.ts",
     "./ds.css": "./src/styles/ds.css"
   },
-  "imports": {
-    "#components/*": "./src/components/*.tsx",
-    "#shadcn/*": "./src/shadcn/*.tsx",
-    "#lib/*": "./src/lib/*.ts",
-    "#hooks/*": "./src/hooks/*.ts"
-  },
   "scripts": {
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build",
-    "shadcn:add": "node scripts/shadcn-add.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc"
   },
   "dependencies": {
-    "@base-ui/react": "^1.5.0",
+    "@base-ui/react": "^1.10.0",
+    "@pkg/icons": "workspace:*",
     "class-variance-authority": "^0.7.1",
-    "cn": "^0.4.0",
-    "lucide-react": "^1.16.0"
+    "cn": "^0.5.2"
   },
   "devDependencies": {
-    "@storybook/addon-docs": "^10.6.0",
-    "@storybook/react-vite": "^10.6.0",
-    "@tailwindcss/vite": "4.3.3",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "react": "^19.2.6",
-    "react-dom": "^19.2.6",
-    "shadcn": "^4.21.0",
-    "storybook": "^10.6.0",
-    "tailwindcss": "4.3.3",
-    "tw-animate-css": "1.4.0",
-    "typescript": "~6.0.2"
+    "@pkg/typescript-config": "workspace:*",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0",
@@ -162,21 +133,9 @@ Create `packages/ds/package.json`. Match versions already used by the target rep
 }
 ```
 
-Add runtime dependencies only when an included component uses them:
+Add a runtime dependency only when a component uses it. Base UI already covers buttons, inputs, select, checkbox, switch, tabs, dialog, popover, menu and toast, so check it before adding another library. Self-hosted fonts (`@fontsource/*`) are dependencies too.
 
-| Dependency | Used for |
-| --- | --- |
-| `@base-ui/react` | accessible input, button, checkbox, dialog, popover, switch, context menu primitives |
-| `class-variance-authority` | typed visual variants |
-| `cn` | Tailwind-aware class composition |
-| `lucide-react` | icons inside shadcn-generated components only; every other icon comes from `@pkg/icons` ([`guide-icons.md`](./guide-icons.md)) |
-| `vaul` | drawer primitives |
-| `input-otp` | OTP behavior and slot context |
-| `sonner` | toast runtime |
-| `next-themes` | theme-aware Sonner wrapper; omit if the app has no matching provider |
-| `gsap`, `@gsap/react` | the animated side drawer; omit when unused |
-
-Runtime imports belong in `dependencies`. React remains a peer so the app and DS share one React instance; it is also a dev dependency so Storybook and typechecking work inside the package.
+Runtime imports belong in `dependencies`. React remains a peer so the app and DS share one React instance; it is also a dev dependency so typechecking works inside the package.
 
 Add the consumer dependency:
 
@@ -188,22 +147,11 @@ Add the consumer dependency:
 }
 ```
 
-Expose the package's common tasks from the root when the workspace uses root-level orchestration:
-
-```json
-{
-  "scripts": {
-    "storybook": "pnpm --filter @pkg/ds storybook",
-    "typecheck": "vp run -r typecheck"
-  }
-}
-```
-
-The package needs no `build` task in this source-distributed architecture. Its meaningful pipeline task is `typecheck`; Storybook has its own explicit build command.
+The package needs no `build` task in this source-distributed architecture. Its meaningful pipeline task is `typecheck`.
 
 ## 2. Configure TypeScript
 
-Extend the workspace's strict base config. The DS override must use DOM types, React JSX, bundler resolution, and include Storybook files:
+Extend the workspace's strict base config. The DS override must use DOM types, React JSX, and bundler resolution:
 
 ```json
 {
@@ -223,7 +171,7 @@ Extend the workspace's strict base config. The DS override must use DOM types, R
     "noFallthroughCasesInSwitch": true,
     "resolvePackageJsonImports": true
   },
-  "include": ["src", "stories", ".storybook/**/*"]
+  "include": ["src"]
 }
 ```
 
@@ -240,7 +188,7 @@ Keep `vite-env.d.ts` when Vite types are needed:
 The internal class utility is a single source of truth. It knows Tailwind's default names only, so teach it the custom ones from `theme.css`:
 
 ```ts
-// src/lib/utils.ts
+// src/lib/cn.ts
 import { createCn } from "cn/config";
 
 export const cn = createCn({
@@ -254,29 +202,13 @@ export const cn = createCn({
 });
 ```
 
-```ts
-// src/lib/index.ts
-export { cn } from "./utils";
-```
-
-Use three API layers:
-
-```ts
-// src/components/index.ts
-export { Button } from "./button";
-export { Typography } from "./typography";
-```
-
-```ts
-// src/labs/index.ts
-export * from "./button-with-loader";
-```
+One public list:
 
 ```ts
 // src/index.ts
-export * from "./components";
-export * from "./labs";
-export * from "./lib";
+export { Button } from "./components/button";
+export { Input, Textarea } from "./components/field";
+export { cn } from "./lib/cn";
 ```
 
 Apply these import rules:
@@ -284,12 +216,10 @@ Apply these import rules:
 - Package consumers import runtime UI and public types from `@pkg/ds`.
 - Package consumers import global styles once from `@pkg/ds/ds.css`.
 - Component files import siblings and internal utilities relatively; they do not import their own public barrel.
-- shadcn may use `#shadcn/*` and `#lib/*` while generating files inside the package. Wrappers in `components/` import from `#shadcn/*`; apps never do.
 - Export only supported public components and types. A type needed by consumers is exported explicitly with `type`.
-- A new stable component is not complete until `src/components/index.ts` exports it.
-- A provisional composed component can start in `src/labs`; promote it when its API is stable.
+- A new component is not complete until `src/index.ts` exports it.
 
-The public barrel is intentional even if a generic performance lint rule warns about barrels. It defines the package boundary. Configure a narrow lint exception for this file if warning-free CI requires it; do not replace consumer imports with deep paths.
+The public barrel is intentional even if a generic performance lint rule warns about barrels. It defines the package boundary. Turn `oxc/no-barrel-file` off for this file if warning-free CI requires it; do not replace consumer imports with deep paths.
 
 ## 4. Set up Tailwind CSS v4 and the theme
 
@@ -299,8 +229,6 @@ There is no `tailwind.config.js`. Tailwind v4 configuration lives in CSS, and Vi
 
 ```css
 /* src/styles/ds.css: the consumer imports "tailwindcss" before this file. */
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @import "./colors.css"; /* every colour token */
 @import "./theme.css"; /* fonts, type, radius, spacing, shadow */
 @import "./base.css"; /* element defaults, focus ring, reduced motion */
@@ -310,7 +238,7 @@ There is no `tailwind.config.js`. Tailwind v4 configuration lives in CSS, and Vi
 @source "..";
 ```
 
-Leave out the first two imports when the package has no shadcn component, and `overrides.css` until something needs it.
+Leave out `overrides.css` until something needs it.
 
 ### `colors.css`
 
@@ -444,37 +372,17 @@ Border widths use Tailwind's own `border` and `border-2`.
 ### Rules
 
 - **Components use only the colours `colors.css` registers.** `--color-*: initial` means Tailwind's palette (`bg-red-500`) and the raw values (`bg-grey-950`) produce no CSS. In an arbitrary value, use the role: `var(--line)`.
-- **Colours use `@theme static inline`.** `inline` puts `var(--muted)` into the utility itself, so a tone that overrides `--muted` reaches `text-muted`. Under plain `@theme` the colour resolves once on `:root` and the tone never arrives. `static` keeps every `--color-*` variable available to app CSS and stories.
+- **Colours use `@theme static inline`.** `inline` puts `var(--muted)` into the utility itself, so a tone that overrides `--muted` reaches `text-muted`. Under plain `@theme` the colour resolves once on `:root` and the tone never arrives. `static` keeps every `--color-*` variable available to app CSS.
 - **Themes and tones override section 2 only**, as another block in `colors.css`: `[data-theme="light"] { --canvas: var(--white); --fg: var(--ink); }`, or `.tone-inverse { … }`. Never override a `--color-*` variable or a raw value.
 - **A size never shares a name with a colour role.** `--text-body` and `--color-body` both claim `text-body`; Tailwind keeps the colour and drops the size without a warning. Name sizes `title`, `display`, `label`, and set the body size through Tailwind's own `text-sm` or `text-base`.
 - **In `@theme` the prefix decides what a variable does**: `--text-*` is a font size, `--color-*` a colour. Use `:root` for a variable that must not become a utility.
-- **Teach `cn` every custom size, radius and shadow name** (`src/lib/utils.ts`, [section 3](#3-create-the-internal-and-public-import-surfaces)). Otherwise `rounded-full` from a caller doesn't replace `rounded-card`, and `text-title` disappears next to `text-muted`.
+- **Teach `cn` every custom size, radius and shadow name** (`src/lib/cn.ts`, [section 3](#3-create-the-internal-and-public-import-surfaces)). Otherwise `rounded-full` from a caller doesn't replace `rounded-card`, and `text-title` disappears next to `text-muted`.
 
 ### Adding a colour
 
 1. Put it on the Foundations board, and check its contrast ([`guide-design.md`](./guide-design.md#4-check-then-get-approval)).
 2. In `colors.css`, add the raw value (section 1), the role (section 2) and the Tailwind name (section 3), plus an override in each theme or tone where it changes.
-3. Add it to the colour swatches in `stories/foundations.stories.tsx`.
-
-### shadcn output
-
-shadcn writes its own colour names, so generated files go to `src/shadcn/` and a script rewrites the names onto our roles. `scripts/shadcn-add.mjs` runs `shadcn add`, then `scripts/ds-classes.mjs` on the files it wrote:
-
-| shadcn name | Role |
-| --- | --- |
-| `bg-background` | `bg-canvas` |
-| `bg-card`, `bg-popover` | `bg-surface-1` |
-| `bg-secondary`, `bg-muted`, `bg-accent` | `bg-surface-2` |
-| `text-foreground`, `text-card-foreground`, `text-popover-foreground`, `text-secondary-foreground`, `text-accent-foreground` | `text-fg` |
-| `text-muted-foreground` | `text-muted` |
-| `border-border`, `border-input` | `border-line` |
-| `bg-primary`, `text-primary`, `ring-ring`, `border-ring` | the same utility with `accent` |
-| `text-primary-foreground` | `text-on-accent` |
-| `*-destructive` | `*-danger`, or the product's own danger treatment |
-
-- **`accent` and `muted` exist in both vocabularies with different meanings.** shadcn's `bg-accent` is a grey hover; ours is the brand colour. A missed rewrite compiles and looks wrong, so check hover and selected states in Storybook after every add.
-- **Rewrite each file once.** A second pass would turn `bg-primary` → `bg-accent` → `bg-surface-2`. Have the script mark a file it has rewritten with a first-line comment and skip marked files. `shadcn add --overwrite` writes the file afresh, without the mark.
-- When shadcn uses a name the map lacks, extend the map. `colors.css` never registers a shadcn name.
+3. Add it to the colour swatches on the `/components` page.
 
 Put a global override in `overrides.css` only when a portal or third-party library cannot be styled from the component.
 
@@ -489,7 +397,7 @@ The consumer's global stylesheet must import Tailwind before the DS stylesheet a
 /* App-shell keyframes and layout rules follow. Colours stay in @pkg/ds. */
 ```
 
-This order gives the DS access to Tailwind and shadcn layers while keeping app-specific CSS outside the shared package. Import the stylesheet once at the application root, not from individual components.
+This order gives the DS access to Tailwind's layers while keeping app-specific CSS outside the shared package. Import the stylesheet once at the application root, not from individual components.
 
 The consumer Vite config must include Tailwind:
 
@@ -510,75 +418,16 @@ Font files and font tokens are separate responsibilities:
 
 - `--font-*` tokens name the families used by components.
 - The application document loads those families for production.
-- Storybook loads the same families in `preview.css` because it has a separate document.
 
-For remote fonts, add preconnect and stylesheet links through the consumer framework's document/head API. Storybook can use:
+For remote fonts, add preconnect and stylesheet links through the consumer framework's document/head API, or import them:
 
 ```css
 @import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Caveat:wght@400;600&family=Space+Mono:wght@400;700&display=swap");
 ```
 
-For self-hosted fonts, add `@font-face` declarations and ensure both the consumer build and Storybook can resolve the asset URLs. Choose one strategy. Do not keep unused local font files while runtime CSS loads different remote families.
+For self-hosted fonts, add `@font-face` declarations and ensure the consumer build can resolve the asset URLs (a `@fontsource` package imported from `ds.css` does this). Choose one strategy. Do not keep unused local font files while runtime CSS loads different remote families.
 
-## 6. Configure shadcn for the package
-
-Skip this section when the package wraps Base UI by hand and generates nothing.
-
-Place `components.json` at `packages/ds/components.json`:
-
-```json
-{
-  "$schema": "https://ui.shadcn.com/schema.json",
-  "style": "base-nova",
-  "rsc": false,
-  "tsx": true,
-  "tailwind": {
-    "config": "",
-    "css": "src/styles/ds.css",
-    "baseColor": "neutral",
-    "cssVariables": true,
-    "prefix": ""
-  },
-  "aliases": {
-    "components": "#components",
-    "utils": "#lib/utils",
-    "ui": "#shadcn",
-    "lib": "#lib",
-    "hooks": "#hooks"
-  },
-  "iconLibrary": "lucide"
-}
-```
-
-Why each choice matters:
-
-- `base-nova` generates against Base UI, matching the package's primitive layer.
-- `rsc: false` matches the Vite/TanStack consumer. Reconsider it for a Next.js RSC package.
-- an empty Tailwind config is correct for Tailwind v4 CSS-first setup;
-- `cssVariables: true` makes generated components use named colours, which `ds-classes.mjs` can map onto our roles;
-- aliases match `package.json#imports`, so generated internal imports resolve;
-- `ui` points at `src/shadcn/`, so generated files stay apart from hand-written ones and lint can ignore them;
-- `#hooks/*` is reserved for generated hooks and does not require an empty folder in advance.
-
-From the workspace root, the package-local command shape is:
-
-```sh
-pnpm --filter @pkg/ds shadcn:add <component>
-```
-
-Never hand-edit a generated file; only `ds-classes.mjs` changes it. Restyle and extend it in a wrapper in `src/components/`. After every add:
-
-1. inspect the generated runtime dependencies and keep them in the DS package;
-2. confirm imports resolve through the configured aliases;
-3. confirm `ds-classes.mjs` rewrote every colour onto a registered role (see §4, shadcn output);
-4. write the wrapper, keeping the primitive's accessibility and state attributes;
-5. give the wrapper's public pieces stable `data-slot` names;
-6. keep `className` as the final style override;
-7. export the supported API from `src/components/index.ts`;
-8. add a Storybook story covering interaction and states;
-9. typecheck the package and build Storybook.
-
-## 7. Follow the component contract
+## 6. Follow the component contract
 
 Use the smallest of these shapes that fits.
 
@@ -588,7 +437,7 @@ Use the smallest of these shapes that fits.
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import type { ComponentProps } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/cn";
 
 function Input({ className, ...props }: ComponentProps<"input">) {
   return (
@@ -619,7 +468,7 @@ Use CVA when variants form a real, reusable matrix:
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
-import { cn } from "../lib/utils";
+import { cn } from "../lib/cn";
 
 const badgeVariants = cva("inline-flex items-center", {
   variants: {
@@ -651,33 +500,7 @@ Use a plain union and conditional classes for one small component-specific branc
 
 ### Compound component
 
-Expose separately named pieces when callers need composition, as with `Card`, `Dialog`, `Drawer`, or `InputOTP`. Keep behavior in the accessible third-party root and style each public piece. Export the set together from the component file and public barrel.
-
-### Typography composition
-
-Labels and captions should reuse `Typography` rather than reimplement its font rules:
-
-```tsx
-type TFieldLabelProps = Omit<
-  ComponentProps<typeof Typography>,
-  "as" | "variant"
-> & {
-  htmlFor?: string;
-};
-
-function FieldLabel({ className, ...props }: TFieldLabelProps) {
-  return (
-    <Typography
-      as="label"
-      variant="caption"
-      weight="medium"
-      data-slot="field-label"
-      className={cn("mb-2 block", className)}
-      {...props}
-    />
-  );
-}
-```
+Expose separately named pieces when callers need composition, as with `Card`; give one component with props when every caller wants the same shape, as with a confirm `Dialog` or a `Select`. Keep behavior in the Base UI root and style each part.
 
 ### Component invariants
 
@@ -688,121 +511,36 @@ function FieldLabel({ className, ...props }: TFieldLabelProps) {
 - Use only the [colour roles](#colour-roles): no palette names, no hex.
 - Include hover, focus-visible, disabled, invalid, open/closed, and reduced-motion behavior when applicable.
 - Use `sr-only` text for icon-only controls.
-- Hand-written components import icons from `@pkg/icons`. Lucide stays in the files shadcn generated, as the CLI wrote them ([`guide-icons.md`](./guide-icons.md#packagesds-and-shadcn)).
+- Components import icons from `@pkg/icons` ([`guide-icons.md`](./guide-icons.md#packagesds)).
 - Compose primitives rather than wrapping away their APIs.
 - Import directly inside the package to avoid cycles through its own barrel.
 - Add an abstraction only after a real repeated contract exists.
 
-## 8. Configure Storybook
+## 7. Show every component on one page
 
-Use React-Vite Storybook inside the package. `packages/ds/.storybook/main.ts`:
+The consumer app has a `/components` route that renders each component in each of its states, to compare with the Components board. It exists in development only:
 
-```ts
-import { defineMain } from "@storybook/react-vite/node";
-import tailwindcss from "@tailwindcss/vite";
+```tsx
+// apps/main/src/routes/components.tsx
+import { createFileRoute, notFound } from "@tanstack/react-router";
 
-export default defineMain({
-  stories: ["../stories/**/*.stories.@(ts|tsx)"],
-  addons: ["@storybook/addon-docs"],
-  framework: {
-    name: "@storybook/react-vite",
-    options: {},
+import { ComponentGallery } from "#/screens/component-gallery";
+
+export const Route = createFileRoute("/components")({
+  beforeLoad: () => {
+    if (!import.meta.env.DEV) {
+      throw notFound();
+    }
   },
-  viteFinal(config) {
-    config.plugins = [...(config.plugins ?? []), tailwindcss()];
-    return config;
-  },
+  component: ComponentGallery,
 });
 ```
 
-`packages/ds/.storybook/preview.css`:
+- Import from `@pkg/ds`, so the page exercises the public API.
+- Show disabled, pending, invalid and empty states, and give overlays a button that opens them.
+- Keep product screens off it.
 
-```css
-/* Load the same fonts as the consumer above these imports. */
-@import "tailwindcss";
-@import "../src/styles/ds.css";
-
-/* Stories live outside src, so add their source explicitly. */
-@source "../stories";
-
-html,
-body,
-#storybook-root {
-  min-height: 100%;
-}
-
-body {
-  margin: 0;
-  background: var(--canvas);
-  color: var(--fg);
-  font-family: var(--font-sans);
-}
-```
-
-`packages/ds/.storybook/preview.ts`:
-
-```ts
-import type { Preview } from "@storybook/react-vite";
-
-import "./preview.css";
-
-const preview: Preview = {
-  tags: ["autodocs"],
-  parameters: {
-    layout: "centered",
-    controls: {
-      matchers: {
-        color: /(background|color|tint)$/i,
-        date: /Date$/i,
-      },
-    },
-    options: {
-      storySort: {
-        order: ["Foundations", "Components", "Feedback", "Overlays"],
-      },
-    },
-  },
-};
-
-export default preview;
-```
-
-Write one story file per public component:
-
-```tsx
-import type { Meta, StoryObj } from "@storybook/react-vite";
-
-import { Button } from "../src";
-
-const meta = {
-  title: "Components/Button",
-  component: Button,
-  args: { children: "Create a roll" },
-} satisfies Meta<typeof Button>;
-
-export default meta;
-type TStory = StoryObj<typeof meta>;
-
-export const Playground: TStory = {};
-
-export const Disabled: TStory = {
-  args: { disabled: true },
-};
-```
-
-Story requirements:
-
-- import stable public APIs from `../src` so stories exercise the package boundary;
-- use direct component imports only when Storybook's generic inference cannot represent a third-party discriminated union, and keep that exception local;
-- include a playground plus meaningful states and compositions;
-- show interactive states for overlays and controlled primitives;
-- add decorators only for required context such as theme providers;
-- keep product screens out of DS stories;
-- use the title groups `Foundations`, `Components`, `Feedback`, and `Overlays` consistently.
-
-The studied package relies on typechecking and stories rather than a package-local unit-test suite. Add focused tests when a component contains state transitions or non-trivial logic that interaction stories do not verify; pure style wrappers do not need ceremonial tests.
-
-## 9. Integrate a consumer
+## 8. Integrate a consumer
 
 The consumer needs four connections:
 
@@ -814,53 +552,41 @@ The consumer needs four connections:
 Use components only through the public API:
 
 ```tsx
-import { Button, Card, Typography } from "@pkg/ds";
-
-export function EmptyState() {
-  return (
-    <Card>
-      <Typography variant="heading">No rolls yet</Typography>
-      <Button>Create a roll</Button>
-    </Card>
-  );
-}
+import { Button, Card } from "@pkg/ds";
 ```
 
-Mount package-wide infrastructure once. For example, a Sonner wrapper using `next-themes` requires the app to provide the matching theme context and render `<Toaster />` near the root. Portal components must be tested inside the real app because stacking contexts and safe-area rules are consumer concerns.
+Mount package-wide providers once, near the root (a toast provider, for example). Portal components must be tested inside the real app because stacking contexts and safe-area rules are consumer concerns.
 
 App-specific layout, route transitions, and product keyframes belong after the DS imports in the consumer's global stylesheet. A colour always goes in `colors.css`, even when only one app uses it. Promote any other style into the package only when a DS component itself requires it.
 
-## 10. Add a component end to end
+## 9. Add a component end to end
 
-For each component request, execute this slice completely:
-
-1. Check it is drawn on the Components board with its states, then whether it is a stable primitive (`components`) or provisional composition (`labs`).
-2. Choose native HTML, Base UI, or a specialized library for behavior.
+1. Check it is drawn on the Components board with its states.
+2. Choose native HTML, a Base UI primitive, or a specialized library for behavior.
 3. Add only the runtime dependency that choice requires.
 4. Implement typed props, accessibility, colour roles, states, `data-slot`, and `className` override.
-5. Export every supported runtime symbol and consumer-facing type.
-6. Add a Storybook playground and relevant states.
-7. Verify the story exercises public imports where TypeScript permits it.
-8. Typecheck the DS package.
-9. Run the formatter/linter on changed files.
-10. Build Storybook for changes involving CSS, portals, aliases, or Storybook config.
-11. Render the component from a consumer when integration or global styling changed.
+5. Export it, and its consumer-facing types, from `src/index.ts`.
+6. Add it to the `/components` page with every state.
+7. Typecheck the package and run `pnpm check`.
+8. Look at `/components` next to the board.
 
 The component is complete only when the consumer can use it without a deep import or local CSS repair.
 
 ## Validation
 
-Use the target repository's package manager and scripts. For a workspace shaped like this, the checks are:
-
 ```sh
-pnpm --filter @pkg/ds typecheck
-vp check packages/ds/src/components/<component>.tsx packages/ds/stories/<component>.stories.tsx
-pnpm --filter @pkg/ds build-storybook
+pnpm check
 ```
 
-When package exports, CSS, dependencies, or providers changed, also run the consumer's typecheck/build. Do not claim success from Storybook alone: TypeScript can pass while Tailwind misses a source directory, and Storybook can pass while the consumer forgot the CSS subpath.
+```sh
+pnpm build
+```
 
-Validate these observable states:
+```sh
+pnpm typecheck
+```
+
+TypeScript can pass while Tailwind misses a source directory, so also look at the rendered page. Check:
 
 - default, hover, focus-visible, disabled, and invalid where applicable;
 - keyboard operation and accessible names;
@@ -870,34 +596,22 @@ Validate these observable states:
 - responsive sizing at the smallest supported viewport;
 - consumer import and CSS behavior after a clean build.
 
-## Reference-package drift to avoid copying
-
-The reference package works, but a new project should make these decisions explicitly:
-
-- `packages/ds/src/fonts` contains Arimo and Space Grotesk files, while the active app and Storybook load Bricolage Grotesque, Caveat, and Space Mono remotely. Pick one font strategy and remove the inactive one.
-- The package is private and exports raw TypeScript. It is not ready to publish to npm unchanged.
-- The `#hooks/*` alias exists before a hooks directory does. This is reserved shadcn capacity, not a requirement to create an empty directory.
-- The public component barrel triggers the repository's generic `noBarrelFile` warning. The boundary is intentional; scope the lint exception rather than dissolving the API.
-- Some older components contain one-off colors or app-flavored behavior. New components use colour roles and remain product-agnostic.
-- Specialized dependencies are component-driven. A new package that does not include SideDrawer, Drawer, OTP, or Sonner should not inherit GSAP, Vaul, input-otp, or next-themes automatically.
-
 ## Final checklist
 
 - [ ] Package is included by the workspace glob
 - [ ] Package is private ESM and exports source plus `./ds.css`
 - [ ] React is a peer and a dev dependency
 - [ ] Runtime component libraries are package dependencies
-- [ ] TypeScript uses bundler resolution and includes stories/config
-- [ ] With shadcn: `components.json` points to `src/styles/ds.css`, generated files are in `src/shadcn/`, and their colour names are rewritten once
+- [ ] TypeScript uses bundler resolution
+- [ ] No shadcn and no Storybook files or dependencies
 - [ ] Tailwind v4 is configured through CSS and the Vite plugin
 - [ ] `src/styles/ds.css` includes `@source ".."`
 - [ ] Consumer imports Tailwind before DS CSS
-- [ ] Fonts load in both the app document and Storybook
+- [ ] Fonts load in the app document
 - [ ] Every colour is in `src/styles/colors.css` (raw values → roles → Tailwind names) and nowhere else; `--color-*: initial` clears every unregistered colour
 - [ ] Role names and values match the approved Foundations board
 - [ ] No size token shares a name with a colour role, and `cn` knows every custom size, radius and shadow
 - [ ] Components use typed primitive props, role colours only, `data-slot`, and caller class overrides
 - [ ] Stable components and public types are exported
-- [ ] Storybook covers meaningful states and compositions
-- [ ] Consumer providers exist for provider-dependent components
-- [ ] DS typecheck, changed-file lint, Storybook build, and consumer integration pass
+- [ ] `/components` shows every component and state, and 404s in production
+- [ ] Typecheck, lint and consumer build pass

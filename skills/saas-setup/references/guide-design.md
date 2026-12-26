@@ -1,5 +1,5 @@
 ---
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Design system: from canvas to code
@@ -14,7 +14,7 @@ Every app starts with its design system: four boards on a Claude Design canvas, 
 | The four boards | one Claude Design canvas per product | Claude Design |
 | Colour tokens | `packages/ds/src/styles/colors.css` | handoff |
 | Fonts, type, radius, spacing, shadow | `packages/ds/src/styles/theme.css` | handoff |
-| Components and stories | `packages/ds` | `guide-ds.md` |
+| Components | `packages/ds` | `guide-ds.md` |
 | `DESIGN.md`: the look, for agents | repo root | `/impeccable document` |
 
 Impeccable reads `PRODUCT.md` and `DESIGN.md` before any design work. Without them it works from guesses.
@@ -128,14 +128,14 @@ Take values from the approved boards, read from the canvas rather than from a sc
 | Radius, spacing, elevation | `theme.css`: `--radius-*`, `--spacing`, `--shadow-*` |
 | Focus, selection, reduced motion | `base.css` |
 | Icons | `packages/icons` |
-| Components and their states | `packages/ds/src/components/`, one story per state |
+| Components and their states | `packages/ds/src/components/`, every state shown on `/components` |
 | The mark | one colour: `LogoMarkIcon` in `packages/icons` ([`guide-icons.md`](./guide-icons.md)). Two colours: a `LogoMark` component in `packages/ds`, drawn with `accent` and `on-accent` |
 | Mark sizes | favicon, touch icon and manifest icons in `apps/main/public/` |
 
 Then:
 
-1. Build the package with [`guide-ds.md`](./guide-ds.md): tokens and the Foundations story first, then components.
-2. Compare Storybook with the boards side by side, light and dark if both exist, and fix differences in the code.
+1. Build the package with [`guide-ds.md`](./guide-ds.md): tokens first, then components, each added to the `/components` page.
+2. Compare the `/components` page with the boards side by side, light and dark if both exist, and fix differences in the code.
 3. Run `/impeccable document` to write `DESIGN.md` from the built package. Carry the direction's name and idea over from the Spec.
 4. Run `/impeccable audit` on the first real screen.
 5. Point agents at both files from the root `AGENTS.md`:

@@ -1,5 +1,5 @@
 ---
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Split Workers: web + api
@@ -118,10 +118,12 @@ This guard is cosmetic. The real boundary is the api Worker's auth middleware on
 ```text
 apps/
   web/            TanStack Start
-    wrangler.jsonc
+    cloudflare.config.ts
     vite.config.ts
   api/            Hono
-    wrangler.jsonc
+    cloudflare.config.ts
+    vite.config.ts
+    vitest.config.ts
     src/index.ts  export default { fetch, queue, scheduled }
     drizzle.config.ts, migrations
 ```
@@ -129,6 +131,18 @@ apps/
 - DB tooling (drizzle, migrations, auth schema generation), logging, email, payment integrations → `apps/api`.
 - React, router, UI, design system → `apps/main`.
 - `apps/main` depends on `@repo/api` **for types only** (`AppType` for `hc`). Import with `import type` so no backend code enters the web bundle. Add a lint rule (Oxlint `no-restricted-imports`, `allowTypeImports`) in `apps/main` that bans value imports from `@repo/api`.
+
+## Cloudflare config
+
+Each Worker is described in `cloudflare.config.ts`, built and run by `@cloudflare/vite-plugin` 2 and deployed with the `cf` CLI. `wrangler.jsonc` and `wrangler` are not used: plugin 2 does not read them, and Wrangler cannot deploy what it builds.
+
+Both apps list `@cloudflare/vite-plugin`, `cf` and `vite` in `devDependencies`.
+
+- **Environments are modes.** The file exports a function of `mode`, and each mode returns one complete config; nothing is inherited. Staging is `--mode staging`.
+- **Bindings live under `worker.env`,** one key per name the code reads.
+- **A placeholder database id must still be a UUID** (`00000000-0000-4000-8000-000000000000`). `cf` rejects all zeros.
+- **Generated binding and runtime types** land in `.cloudflare/types/` on `vite dev` and `vite build`. Git-ignore `.cloudflare/`, and build before type-checking a fresh clone. Include the folder in the api `tsconfig.json`, or keep a hand-written `Env` when the web app has to type-check it through `AppType`.
+- **Moving a Wrangler project:** `cf migrate --dry-run` lists what it would write and what it leaves to you (`migrations_dir`, `alias`).
 
 ## api Worker
 
@@ -167,61 +181,87 @@ export default {
 
 `apps/main/src/lib/client.ts` holds `hc<AppType>` with a type-only import of `AppType`. The browser sends the cookie with `credentials: "include"` (the call is cross-origin); the web Worker rejects `credentials`, so during SSR it forwards the incoming cookie instead. The full client, `unwrap` and error handling are in [`guide-api-client.md`](./guide-api-client.md).
 
-### api wrangler.jsonc
+### api config
 
-```jsonc
-{
-  "name": "my-app-api",
-  "main": "src/index.ts",
-  "compatibility_date": "<date>",
-  "compatibility_flags": ["nodejs_compat"],
-  "routes": [{ "pattern": "api.example.app", "custom_domain": true }],
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "<name>",
-      "database_id": "<id>",
-      "migrations_dir": "../../packages/db/migrations",
+```ts
+// apps/api/cloudflare.config.ts
+import { bindings, defineConfig, triggers } from "cf/config";
+
+export default defineConfig(({ mode }) => {
+  const isStaging = mode === "staging";
+
+  return {
+    worker: {
+      name: isStaging ? "my-app-api-staging" : "my-app-api",
+      entrypoint: "./src/index.ts",
+      compatibilityDate: "<date>",
+      compatibilityFlags: ["nodejs_compat"],
+      // A custom domain turns workers.dev off.
+      domains: [isStaging ? "api.staging.example.app" : "api.example.app"],
+      observability: { logs: { enabled: true } },
+      triggers: [
+        triggers.queue({ name: "<queue>", maxRetries: 8 }),
+        triggers.scheduled({ schedule: "0 * * * *" }),
+      ],
+      env: {
+        DB: bindings.d1({ name: "<name>", id: "<id for this mode>" }),
+        R2: bindings.r2({ name: "<bucket>" }),
+        MAIL_QUEUE: bindings.queue({ name: "<queue>" }),
+        SIGN_IN_LIMIT: bindings.rateLimit({
+          namespace: "1001",
+          simple: { limit: 10, period: 60 },
+        }),
+        API_URL: bindings.text("https://api.example.app"),
+        WEB_ORIGIN: bindings.text("https://example.app"),
+        BETTER_AUTH_SECRET: bindings.secret(),
+      },
     },
-  ],
-  "r2_buckets": [{ "binding": "R2", "bucket_name": "<bucket>" }],
-  "queues": { "producers": [], "consumers": [] },
-  "ratelimits": [],
-  "triggers": { "crons": [] },
-  "vars": {
-    "API_URL": "https://api.example.app",
-    "WEB_ORIGIN": "https://example.app",
-  },
-  "observability": { "logs": { "enabled": true } },
-  "env": {
-    "dev": {
-      "name": "my-app-api-dev",
-      // staging D1 database, bucket, queues, rate-limit namespaces, dev vars
-    },
-  },
-}
+  };
+});
 ```
 
-All secrets (`BETTER_AUTH_SECRET`, OAuth, payment, email) are set on this Worker only.
+```ts
+// apps/api/vite.config.ts
+import { cloudflare } from "@cloudflare/vite-plugin";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [cloudflare()],
+  // Replaces wrangler's `alias`. Anchored, so "pino/browser.js" isn't rewritten again.
+  resolve: { alias: [{ find: /^pino$/u, replacement: "pino/browser.js" }] },
+  server: { port: 8787, strictPort: true },
+});
+```
+
+`apps/api/vitest.config.ts` holds the test settings alone, so tests run without the Cloudflare plugin.
+
+All secrets (`BETTER_AUTH_SECRET`, OAuth, payment, email) are declared with `bindings.secret()` on this Worker only. Locally their values come from `apps/api/.dev.vars`; a deploy uploads them with `cf deploy --secrets-file <file>`.
 
 ## web Worker
 
-### web wrangler.jsonc
+### web config
 
-TanStack Start's default Cloudflare setup — the default server entry, no custom `main`:
+TanStack Start's default server entry, no custom one:
 
-```jsonc
-{
-  "name": "my-app-web",
-  "main": "@tanstack/react-start/server-entry",
-  "compatibility_date": "<date>",
-  "compatibility_flags": ["nodejs_compat"],
-  "routes": [{ "pattern": "example.app", "custom_domain": true }],
-  "observability": { "logs": { "enabled": true } },
-  "env": {
-    "dev": { "name": "my-app-web-dev" },
+```ts
+// apps/main/cloudflare.config.ts
+import { defineConfig } from "cf/config";
+
+export default defineConfig(({ mode }) => ({
+  worker: {
+    name: mode === "staging" ? "my-app-web-staging" : "my-app-web",
+    entrypoint: "@tanstack/react-start/server-entry",
+    compatibilityDate: "<date>",
+    compatibilityFlags: ["nodejs_compat"],
+    domains: ["example.app", "admin.example.app"],
+    observability: { logs: { enabled: true } },
   },
-}
+}));
+```
+
+```ts
+// apps/main/vite.config.ts, the Cloudflare part
+cloudflare({ viteEnvironment: { name: "ssr" } }),
 ```
 
 No bindings, no vars, no secrets. The only config the web app needs is browser-visible build-time env:
@@ -238,29 +278,29 @@ Two processes, two ports:
 | App | Command | URL |
 | --- | --- | --- |
 | web | `vite dev` | `http://localhost:3000` (site), `http://admin.localhost:3000` (dashboard) |
-| api | `wrangler dev` | `http://admin.localhost:8787` |
+| api | `vite dev` | `http://admin.localhost:8787` |
 
 - The dashboard is on `admin.localhost`, and Chrome never shares a `localhost` cookie with `*.localhost` (`Domain=localhost` stays host-only, and the two are different sites). So the api runs under the same name: cookies ignore ports, and a host-only `admin.localhost` cookie set by `admin.localhost:8787` reaches `admin.localhost:3000`, for browser calls and SSR forwarding alike. Leave `crossSubDomainCookies` disabled in dev. The apex doesn't see the session in dev; nothing there reads it.
 - api dev vars: `WEB_ORIGIN=http://localhost:3000`, `API_URL=http://admin.localhost:8787`; Better Auth `trustedOrigins` adds the dashboard (`http://admin.localhost:3000`) on its own.
-- `wrangler dev` uses a local D1 database. Run `pnpm db:migrate:local` before the first start (see [`guide-db.md`](./guide-db.md)).
+- `vite dev` uses a local D1 database, under `apps/api/.cloudflare/state`. Run `pnpm db:migrate:local` before the first start (see [`guide-db.md`](./guide-db.md)).
 - web dev env: `CLIENT_API_URL=http://admin.localhost:8787`.
 - Google takes plain-http callbacks on `localhost` only, so in dev Google returns to `http://localhost:8787/auth/callback/google` (register that one). Better Auth's `oAuthProxy` plugin, on in dev only (`apps/api/src/lib/auth.ts`), hands the profile, encrypted and valid for a minute, to `admin.localhost:8787`, which sets the session cookie there. Production and staging use the normal callback.
 
 ## Deploy
 
-Independent. Order only matters when a change spans both:
+`vite build && cf deploy --prebuilt`, or `cf deploy` which builds first; add `--mode staging` for staging. Independent. Order only matters when a change spans both:
 
 - web starts using a new endpoint → deploy api first;
 - api removes an endpoint → deploy web first.
 
 ### Go-live checklist
 
-- [ ] Create the production D1 database, put its id in the api `wrangler.jsonc`, and run `pnpm db:migrate:remote` before the first deploy.
+- [ ] Create the production D1 database, put its id in the api `cloudflare.config.ts` and the migration script, and run `pnpm db:migrate:remote` before the first deploy.
 - [ ] Add the zone to Cloudflare.
-- [ ] Custom domains in both `wrangler.jsonc` files: `example.app` and `admin.example.app` on web, `api.example.app` on api. Drop `workers_dev`.
+- [ ] `domains` in both `cloudflare.config.ts` files: `example.app` and `admin.example.app` on web, `api.example.app` on api.
 - [ ] Set `CLIENT_ROOT_DOMAIN` (web build vars) and `COOKIE_DOMAIN`, `WEB_ORIGIN`, `ALLOWED_ORIGINS` (api vars) to the root domain.
 - [ ] Register `https://api.example.app/auth/callback/google`.
-- [ ] Verify `example.app` in SES: Easy DKIM CNAMEs, MAIL FROM (MX and SPF TXT), a `_dmarc` TXT. Check that a test from `hello@example.app` passes SPF, DKIM and DMARC.
+- [ ] Verify the sending domain with the email provider, and add a `_dmarc` TXT. SES: Easy DKIM CNAMEs, MAIL FROM (MX and SPF TXT). Resend: the DKIM and SPF records it lists, DNS-only, not proxied. Check that a test from `hello@` on that domain passes SPF, DKIM and DMARC.
 - [ ] For inbound mail on the apex, use one mail host. Cloudflare Email Routing replaces existing MX records.
 
 ## Migrating from one combined Worker
@@ -268,7 +308,7 @@ Independent. Order only matters when a change spans both:
 - [ ] Create `apps/api`; move backend code, DB config, migrations, backend deps.
 - [ ] Remove any custom Worker entry that routed between Start and Hono; the web app goes back to the default TanStack Start server entry.
 - [ ] Delete `/api` prefix-stripping or path-rewrite code.
-- [ ] api `wrangler.jsonc` with all stateful bindings and `api.example.app` custom domain.
+- [ ] api `cloudflare.config.ts` with all stateful bindings and `api.example.app` custom domain.
 - [ ] Move all secrets to the api Worker (prod and dev).
 - [ ] Better Auth: `baseURL` = api origin, `trustedOrigins` = web origin; re-register OAuth redirect URIs.
 - [ ] CORS with `credentials: true` and an explicit origin, before all routes.

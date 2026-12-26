@@ -14,6 +14,38 @@ Semver, per file:
 
 Bump `SKILL.md`'s major whenever any guide's major moves, or when a guide is added or removed. Every change adds an entry here under a new skill version, naming each file and its new version.
 
+## 7.0.0 (2026-12-26)
+
+**Cloudflare moves from Wrangler to `cf`.** Workers are configured in `cloudflare.config.ts` and deployed with the `cf` CLI. Major because Worker config and the deploy and database commands all changed. The design system also moves to Base UI alone.
+
+**Migrating to `cf`:** a project on `wrangler.jsonc` can stay with `guide-split-workers.md` 2.1.0. To move: install `@cloudflare/vite-plugin` 2 and `cf`, remove `wrangler`, write `cloudflare.config.ts` (`cf migrate --dry-run` shows a starting point), give the api its own `vite.config.ts` and `vitest.config.ts`, and change the database scripts to `cf d1 migrations apply <id> --dir …`.
+
+The move to `cf`:
+
+- **`guide-split-workers.md` 3.0.0.** `cloudflare.config.ts`, modes, `vite dev` for the api, `cf deploy`.
+- **`guide-db.md` 3.0.0.** `cf d1` commands, by database id; `--local` or the real database.
+- **`guide-route.md` 3.0.0.** Domains and the prerender entry in the new config.
+- **`guide-payments.md` 3.0.0.** Payment settings are set per mode in `cloudflare.config.ts`.
+- **`guide-structure.txt` 4.0.0.** New config files; no `stories/`.
+- **`guide-auth.md` 2.0.1, `guide-backend.md` 1.0.1.** New names for secrets and log tailing.
+
+Also:
+
+- **`guide-ds.md` 3.0.0.** Base UI only. No shadcn, no Storybook; a development-only `/components` page. A project that has them keeps working; to move, rewrite the generated components on Base UI and replace the stories with that page.
+- **`guide-icons.md` 2.0.0.** No shadcn exception.
+- **`guide-design.md` 2.0.0.** Boards are compared with `/components`.
+- **`guide-stacks.md` 3.0.0.** Names Base UI and `cf`.
+- **`guide-lint.md` 1.3.0.** The `staged` block and hook file written out.
+- **`SKILL.md` 7.0.0.**
+
+## 6.1.0 (2026-12-26)
+
+Email goes out through AWS SES or Resend, one per project. Projects on SES stay correct.
+
+- **`guide-mail.md` 2.1.0.** New: choosing the provider, what differs between them, and removing an address from the provider's own suppression list. The rest of the guide no longer assumes SES.
+- **`guide-split-workers.md` 2.1.0.** The go-live DNS step covers both providers.
+- **`SKILL.md` 6.1.0.** The email task row names the choice.
+
 ## 6.0.0 (2026-12-25)
 
 The database is Cloudflare D1. Neon, Hyperdrive and `pg` are gone. Major because the provider, the schema dialect and the way to write atomically all changed.

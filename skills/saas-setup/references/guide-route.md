@@ -1,5 +1,5 @@
 ---
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Routes Guide
@@ -204,9 +204,9 @@ One web Worker serves two hosts. The apex (`{ROOT_DOMAIN}`) serves the public si
 
 ### How a request is routed today
 
-1. **Cloudflare picks the Worker.** `wrangler.jsonc` gives the web Worker two custom domains: `{ROOT_DOMAIN}` and `admin.{ROOT_DOMAIN}`.
+1. **Cloudflare picks the Worker.** `cloudflare.config.ts` gives the web Worker two `domains`: `{ROOT_DOMAIN}` and `admin.{ROOT_DOMAIN}`.
 2. **Static assets are checked first.** Cloudflare serves a file from `dist/client` whenever the **path** matches, before the Worker runs and whatever the host. Today that's only hashed `/assets/*` files.
-3. **The Worker runs TanStack Start** (`main: "@tanstack/react-start/server-entry"`), which builds the router from `router.tsx` with `rewrite: hostRewrite`.
+3. **The Worker runs TanStack Start** (`entrypoint: "@tanstack/react-start/server-entry"`), which builds the router from `router.tsx` with `rewrite: hostRewrite`.
 4. **`hostRewrite.input` maps the public URL to a route ID** (`lib/routing/host.ts`). On `admin.{ROOT_DOMAIN}`, `/projects` becomes `/admin/projects`. On the apex, paths pass through unchanged. `isAdminHost(hostname)` makes the call: a pure function of the hostname that strips the port, so `admin.localhost:3000` works in dev.
 5. **The route renders on the server.**
 6. **`hostRewrite.output` maps links back.** A `/admin/*` link from any host points at `admin.{ROOT_DOMAIN}` without the prefix, and a non-`/admin` link from the dashboard points at the apex. A link that changes origin is a full page load. It runs on the server and the client, so hydration and client navigation agree. Keep linking by route ID (`to="/admin/projects"`); use `dashboardUrl()` only for absolute URLs the router doesn't build (auth callbacks).
@@ -246,14 +246,12 @@ tanstackStart({
 
 **B. The Worker also serves the admin host (our case).** The asset layer can't see the host, so the Worker has to run first for the prerendered paths and decide. Keep the `vite.config.ts` above, then:
 
-```jsonc
-// apps/main/wrangler.jsonc
-"main": "./src/server.ts",
-"assets": {
-  "binding": "ASSETS",
-  // exactly the paths in `pages`; everything else stays asset-first
-  "run_worker_first": ["/", "/pricing"]
-}
+```ts
+// apps/main/cloudflare.config.ts, the worker fields that change
+entrypoint: "./src/server.ts",
+// exactly the paths in `pages`; everything else stays asset-first
+assets: { runWorkerFirst: ["/", "/pricing"] },
+env: { ASSETS: bindings.assets() },
 ```
 
 ```ts

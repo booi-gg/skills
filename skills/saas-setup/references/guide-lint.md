@@ -1,5 +1,5 @@
 ---
-version: 1.2.1
+version: 1.3.0
 ---
 
 # Vite+: lint, format, tasks, and the editor
@@ -45,12 +45,31 @@ Do not run `vp lint --fix` (or `vp check --fix`) repo-wide. Some of Ultracite's 
 1. `vp staged` — the `staged` block of the root `vite.config.ts`: `vp fmt` (writes, re-staged) then `vp lint` on the staged files. Lint errors fail; warnings don't.
 2. `pnpm test` — every package's tests.
 
+```ts
+// vite.config.ts
+staged: {
+  "*.{js,jsx,ts,tsx}": [
+    "vp fmt --no-error-on-unmatched-pattern",
+    "vp lint --no-error-on-unmatched-pattern",
+  ],
+  "*.{css,json,jsonc,yaml,yml}": "vp fmt --no-error-on-unmatched-pattern",
+},
+```
+
+```sh
+# .vite-hooks/pre-commit
+vp staged
+pnpm test
+```
+
+The flag keeps a commit of ignored files only (generated routes, Markdown) from failing. Set the hook up when the repo is created, not later. `pnpm install` can skip `prepare` when nothing changed, so run `pnpm run prepare` once after adding it.
+
 `pnpm install` installs the dispatcher (`prepare` → `vp config --no-agent`, sets `core.hooksPath`). Status: `vp hooks status`. Skip once: `VP_GIT_HOOKS=0 git commit …`. Opt out in a clone: `vp hooks disable`.
 
 ## `vite.config.ts`
 
 - **Presets** — the three Ultracite oxlint presets are merged (plugins unioned, rules spread, overrides concatenated). `fmt` is `ultracite/oxfmt` as-is: 2 spaces, double quotes, semicolons, ES5 trailing commas, 80 cols, sorted imports and Tailwind classes.
-- **Ignores** — Ultracite's shared list plus `routeTree.gen.ts` and `packages/ds/src/shadcn/**` (vendored shadcn output).
+- **Ignores** — Ultracite's shared list plus `routeTree.gen.ts` and `**/.cloudflare/**`.
 - **Repo style deltas (off)** — `func-style`, `react/function-component-definition` (we use `function` declarations), `import/consistent-type-specifier-style` (inline `type` specifiers), `prefer-named-capture-group`, `unicorn/switch-case-braces`.
 - **Backlog (warn)** — rules Oxlint enforces that Biome did not. They warn so `vp check` passes. Fix the warnings for a rule, then delete it from the list.
 - **Overrides** — inline JSX handlers allowed in `apps/main` (React Compiler); `no-await-in-loop` off in `apps/api`; `oxc/no-barrel-file` off for the intentional UI, icons and feature indexes.

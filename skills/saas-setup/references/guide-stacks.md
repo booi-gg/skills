@@ -1,18 +1,18 @@
 ---
-version: 2.0.0
+version: 3.0.0
 ---
 
 vite plus (vp) - monorepo tasks (vp run)
 
 react tanstack start tanstack query tanstack form tanstack table tanstack DB zustand
 
-shadcn tailwind
+base ui tailwind (no shadcn, no storybook)
 
 vite plus - (lint: oxlint, format: oxfmt; ultracite presets)
 
 drizzle better-auth cloudflare d1 (sqlite)
 
-cloudflare worker hono, (with - pino, zod-validator)
+cloudflare worker (cloudflare.config.ts, vite plugin 2, cf cli) hono, (with - pino, zod-validator)
 
 tRpc or hc (hono client. preferred) zod
 

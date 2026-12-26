@@ -1,5 +1,5 @@
 ---
-version: 2.1.0
+version: 3.0.0
 ---
 
 # Payments
@@ -170,11 +170,11 @@ Every row stores its `provider`. `openPortal` and the syncs use the row's provid
 
 | Name | Where | Value |
 | --- | --- | --- |
-| `PAYMENT_PROVIDER` | `wrangler.jsonc` vars | `stripe`: the provider new checkouts use |
-| `PAYMENT_PRICES` | `wrangler.jsonc` vars, per environment | JSON `{ "<ProductId>": "<provider price id>" }`, validated in `env.ts` against `products`: a missing product fails at the boundary |
+| `PAYMENT_PROVIDER` | `bindings.text` in `cloudflare.config.ts` | `stripe`: the provider new checkouts use |
+| `PAYMENT_PRICES` | `bindings.text` in `cloudflare.config.ts`, per mode | JSON `{ "<ProductId>": "<provider price id>" }`, validated in `env.ts` against `products`: a missing product fails at the boundary |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | secrets; `apps/api/.dev.vars` locally | test-mode keys locally, live keys in production |
 
-Price ids aren't secret, and test mode and live mode have different ones, so they're per-environment vars. List every name with a safe placeholder in `.env.example`.
+Price ids aren't secret, and test mode and live mode have different ones, so they're set per mode. List every name with a safe placeholder in `.env.example`.
 
 ## The Stripe adapter
 
