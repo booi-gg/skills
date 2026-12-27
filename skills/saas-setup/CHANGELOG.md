@@ -14,6 +14,13 @@ Semver, per file:
 
 Bump `SKILL.md`'s major whenever any guide's major moves, or when a guide is added or removed. Every change adds an entry here under a new skill version, naming each file and its new version.
 
+## 7.1.0 (2026-12-27)
+
+Copy in JSON becomes a stated rule that lint enforces.
+
+- **`guide-copy.md` 1.1.0.** New: the rule with right and wrong examples, where app screens keep their copy, how to shape the JSON, shared layouts that take a `copy` prop, the `react/jsx-no-literals` setup and what it misses, moving an existing app, checklist.
+- **`SKILL.md` 7.1.0.** Copy in JSON is an invariant.
+
 ## 7.0.0 (2026-12-26)
 
 **Cloudflare moves from Wrangler to `cf`.** Workers are configured in `cloudflare.config.ts` and deployed with the `cf` CLI. Major because Worker config and the deploy and database commands all changed. The design system also moves to Base UI alone.

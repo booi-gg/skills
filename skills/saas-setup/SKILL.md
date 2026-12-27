@@ -2,7 +2,7 @@
 name: saas-setup
 description: Full-stack SaaS setup with TanStack Start, Hono, Better Auth, Drizzle on Cloudflare D1 and Vite+, deployed on Cloudflare Workers (`cloudflare.config.ts`, `cf`). Use when scaffolding a project or changing its repo layout, Workers split, routes, hosts, marketing pages, feature modules, auth, database, payments and subscriptions, email, analytics, design system (boards, colour tokens, shared UI), icons, lint config, blog, product copy or context docs (`context/*.context.md`).
 metadata:
-  version: 7.0.0
+  version: 7.1.0
 ---
 
 # Project setup
@@ -45,6 +45,7 @@ A monorepo for a SaaS that sells software (subscriptions and one-time purchases)
 ## Invariants
 
 - `apps/main` calls `apps/api` over HTTP and holds no database access, bindings or secrets. `packages/db` is imported only by `apps/api`.
+- Every word a user sees or hears in the web app lives in `content/en/*.json`, loaded through `data/copy.ts`. None is written in JSX, HTML or `.ts`.
 - Route files stay thin, and generated route IDs survive deliberate file moves. `routeTree.gen.ts` is generated output.
 - Each package owns its env: an untracked `.env` (or `apps/api/.dev.vars` for Worker secrets) beside the code that reads it, with names and safe placeholders in the matching `.env.example`.
 - Every colour token lives in `packages/ds/src/styles/colors.css`. Apps and components use its role classes.
